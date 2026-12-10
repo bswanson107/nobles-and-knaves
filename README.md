@@ -13,7 +13,7 @@ The project is digital-first to enable reproducible automated balance testing be
 
 ## Status
 
-Milestone 3 adds the deterministic round engine, including discard and redraw turns, showdown scoring, stealing, trashing, and player views. The deployed site shows the landing page while bots and browser gameplay are built in later milestones.
+Milestone 4 adds baseline bots and a seeded simulation CLI to the deterministic game engine. The deployed site shows the landing page while browser gameplay is built in the next milestone.
 
 ## Roadmap
 
@@ -30,9 +30,9 @@ Milestone 3 adds the deterministic round engine, including discard and redraw tu
 | Path                 | Purpose                                     |
 | -------------------- | ------------------------------------------- |
 | `apps/web`           | SvelteKit landing page and browser tests    |
-| `apps/simulator`     | Headless Node.js CLI scaffold               |
+| `apps/simulator`     | Headless seeded simulation CLI              |
 | `packages/engine`    | Shared game rules, state and hand evaluator |
-| `packages/bots`      | Reserved for bot strategies                 |
+| `packages/bots`      | Random and heuristic bot strategies         |
 | `packages/analytics` | Reserved for simulation reporting           |
 | `docs`               | Game rules, design, and architecture        |
 | `.github/workflows`  | Pull request and main-branch verification   |
@@ -53,9 +53,23 @@ Use Node.js 24.22.3 (see `.nvmrc`) and pnpm 11.25.0 (see `packageManager` in `pa
 | `pnpm --filter @nobles-and-knaves/web exec playwright install chromium` | Install Chromium for Playwright (add `--with-deps` if system dependencies are missing)              |
 | `pnpm test:e2e`                                                         | Build and serve the static site for the Playwright smoke test                                       |
 | `pnpm build`                                                            | Build the static site to `apps/web/build` and compile the Node packages to their `dist` directories |
-| `pnpm simulate`                                                         | Run the simulator placeholder from TypeScript with Node.js                                          |
+| `pnpm simulate`                                                         | Build and run the seeded simulation CLI                                                             |
 
 If browser downloads are restricted, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the path of an installed Chromium binary when running `pnpm test:e2e`.
+
+## Run simulations
+
+```sh
+pnpm simulate --games 20 --seed 42 --paired --csv results.csv
+```
+
+The CLI prints JSON and optionally writes a per-game CSV. Paired runs use the same
+deal seed for two games and swap the bots' factions. The default matchup is
+`heuristic-v1` (Nobles) versus `random-v1` (Knaves). The heuristic keeps promising
+cards based on its visible hand and makes simple rank-based theft and trash choices.
+The 500-round cap is a simulation limit. Reports count capped games separately
+from terminal draws and faction wins. See `pnpm simulate --help` for matchup,
+cap, and experimental rule options.
 
 ## Development and playtesting workflow
 

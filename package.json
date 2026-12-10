@@ -12,11 +12,11 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm -r run typecheck",
+    "typecheck": "pnpm --filter @nobles-and-knaves/bots... build && pnpm -r run typecheck",
     "test": "pnpm --filter @nobles-and-knaves/web test",
     "test:e2e": "pnpm --filter @nobles-and-knaves/web test:e2e",
     "build": "pnpm -r run build",
-    "simulate": "pnpm --filter @nobles-and-knaves/simulator start"
+    "simulate": "pnpm --filter @nobles-and-knaves/simulator... build >&2 && node apps/simulator/dist/index.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
