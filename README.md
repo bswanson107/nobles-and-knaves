@@ -13,7 +13,7 @@ The project is digital-first to enable reproducible automated balance testing be
 
 ## Status
 
-Milestone 4 adds baseline bots and a seeded simulation CLI to the deterministic game engine. The deployed site shows the landing page while browser gameplay is built in the next milestone.
+Browser playtesting is available. Choose Nobles or Knaves, play against the heuristic bot, and review the round history after each showdown. The game runs entirely in the browser.
 
 ## Roadmap
 
@@ -29,7 +29,7 @@ Milestone 4 adds baseline bots and a seeded simulation CLI to the deterministic 
 
 | Path                 | Purpose                                     |
 | -------------------- | ------------------------------------------- |
-| `apps/web`           | SvelteKit landing page and browser tests    |
+| `apps/web`           | SvelteKit game and browser tests            |
 | `apps/simulator`     | Headless seeded simulation CLI              |
 | `packages/engine`    | Shared game rules, state and hand evaluator |
 | `packages/bots`      | Random and heuristic bot strategies         |
@@ -51,7 +51,7 @@ Use Node.js 24.22.3 (see `.nvmrc`) and pnpm 11.25.0 (see `packageManager` in `pa
 | `pnpm typecheck`                                                        | Check TypeScript and Svelte across the workspace                                                    |
 | `pnpm test`                                                             | Run the Vitest suite                                                                                |
 | `pnpm --filter @nobles-and-knaves/web exec playwright install chromium` | Install Chromium for Playwright (add `--with-deps` if system dependencies are missing)              |
-| `pnpm test:e2e`                                                         | Build and serve the static site for the Playwright smoke test                                       |
+| `pnpm test:e2e`                                                         | Build and serve the static site for Playwright gameplay tests                                       |
 | `pnpm build`                                                            | Build the static site to `apps/web/build` and compile the Node packages to their `dist` directories |
 | `pnpm simulate`                                                         | Build and run the seeded simulation CLI                                                             |
 

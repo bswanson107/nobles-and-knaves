@@ -8,7 +8,7 @@
     "pnpm": "11.25.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @nobles-and-knaves/web dev",
+    "dev": "pnpm --filter @nobles-and-knaves/bots... build && pnpm --filter @nobles-and-knaves/web dev",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
