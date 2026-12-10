@@ -60,3 +60,9 @@ If browser downloads are restricted, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` t
 ## Deployment
 
 Target GitHub Actions for CI and simulation jobs, and Vercel for browser deployment. No paid infrastructure, backend or account system is required for the prototype.
+
+## GitHub Pages
+
+In **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**.
+The **Deploy to GitHub Pages** workflow publishes the static web app on each push
+to `main`. You can also run it manually from the **Actions** tab.
