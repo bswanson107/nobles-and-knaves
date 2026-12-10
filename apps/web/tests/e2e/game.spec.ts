@@ -1,8 +1,4 @@
 import { expect, test } from '@playwright/test';
-import {
-  createStandardDeck,
-  selectMandatoryHand,
-} from '@nobles-and-knaves/engine';
 
 test('plays a complete seeded match with redraw, steal, trash, and restart', async ({
   page,
@@ -135,10 +131,8 @@ test('keeps the mobile match on one screen and opens reference dialogs', async (
   await page.getByRole('button', { name: 'Play as Nobles' }).tap();
   await page.getByRole('button', { name: 'Sort', exact: true }).tap();
   const sort = page.getByRole('dialog', { name: 'Sort hand' });
-  await sort.getByRole('button', { name: 'Best hand' }).tap();
-  await expect(page.locator('[data-hand-card][aria-describedby]')).toHaveCount(
-    5,
-  );
+  await sort.getByRole('button', { name: 'Rank', exact: true }).tap();
+  await expect(sort).toBeHidden();
   await expect(sort).toBeHidden();
   await page.reload();
   await page.getByRole('button', { name: 'Play as Nobles' }).tap();
@@ -245,7 +239,7 @@ test('sorts and rearranges a hand without losing selections or custom order', as
   const chosen = cards.first();
   const chosenName = (await chosen.getAttribute('aria-label'))!;
   await chosen.click();
-  await page.getByRole('button', { name: 'Sort by suit' }).click();
+  await page.getByRole('button', { name: 'Suit', exact: true }).click();
   expect(await ids()).toEqual(
     [...dealt].sort((a, b) => suit(a) - suit(b) || rank(b) - rank(a)),
   );
@@ -253,18 +247,7 @@ test('sorts and rearranges a hand without losing selections or custom order', as
     hand.getByRole('button', { name: chosenName, exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 
-  await page.getByRole('button', { name: 'Best hand' }).click();
-  const best = selectMandatoryHand(
-    createStandardDeck().filter((card) => dealt.includes(card.id)),
-  );
-  expect((await ids()).slice(0, 5).sort()).toEqual(
-    [...best.selectedIds].sort(),
-  );
-  await expect(hand.locator('[data-hand-card][aria-describedby]')).toHaveCount(
-    5,
-  );
-
-  await page.getByRole('button', { name: 'Sort by rank' }).click();
+  await page.getByRole('button', { name: 'Rank', exact: true }).click();
   const ranked = [...dealt].sort(
     (a, b) => rank(b) - rank(a) || suit(a) - suit(b),
   );

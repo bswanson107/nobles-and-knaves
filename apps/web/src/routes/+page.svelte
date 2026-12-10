@@ -3,10 +3,10 @@
   import { strategies } from '@nobles-and-knaves/bots';
   import {
     applyAction,
+    createStandardDeck,
     createGame,
     getPlayerView,
     players,
-    selectMandatoryHand,
     suits,
   } from '@nobles-and-knaves/engine';
   import type {
@@ -34,13 +34,10 @@
   let drawPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
   let discardPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
   const sortOptions = [
-    { value: 'suit', label: 'Sort by suit' },
-    { value: 'rank', label: 'Sort by rank' },
-    { value: 'best', label: 'Best hand' },
+    { value: 'rank', label: 'Rank' },
+    { value: 'suit', label: 'Suit' },
   ] as const;
-  let handOrder = $state<'dealt' | 'suit' | 'rank' | 'best' | 'custom'>(
-    'dealt',
-  );
+  let handOrder = $state<'dealt' | 'suit' | 'rank' | 'custom'>('dealt');
   let customOrder = $state<CardId[]>([]);
   let view = $derived(game && getPlayerView(game, human));
   const panelTitles = {
@@ -50,6 +47,7 @@
     showdown: 'Showdown cards',
     trash: 'Choose a discard to trash',
     sort: 'Sort hand',
+    cards: 'All cards',
   };
   let panel = $state<keyof typeof panelTitles>('rules');
   let dialog: InstanceType<typeof globalThis.HTMLDialogElement>;
@@ -63,11 +61,6 @@
   }
 
   const hand = $derived(stagedHand ?? view?.hand ?? []);
-  const bestIds = $derived(
-    handOrder === 'best' && hand.length === 7
-      ? selectMandatoryHand(hand).selectedIds
-      : [],
-  );
 
   let orderedHand = $derived.by(() => {
     const bySuit = (a: Card, b: Card) =>
@@ -77,13 +70,6 @@
       return [...hand].sort((a, b) => bySuit(a, b) || byRank(a, b));
     if (handOrder === 'rank')
       return [...hand].sort((a, b) => byRank(a, b) || bySuit(a, b));
-    if (handOrder === 'best')
-      return [...hand].sort(
-        (a, b) =>
-          Number(bestIds.includes(b.id)) - Number(bestIds.includes(a.id)) ||
-          byRank(a, b) ||
-          bySuit(a, b),
-      );
     if (handOrder === 'custom') {
       const positions = new Map(customOrder.map((id, index) => [id, index]));
       return [...hand].sort(
@@ -401,6 +387,11 @@
         aria-haspopup="dialog"
         onclick={() => openPanel('discards')}>Discards</button
       >
+      <button
+        class="secondary"
+        aria-haspopup="dialog"
+        onclick={() => openPanel('cards')}>Cards</button
+      >
       {#if !reviewing && phase === 'discard'}
         <button
           class="secondary compact-sort"
@@ -503,7 +494,6 @@
               <PlayerHand
                 cards={orderedHand}
                 {selection}
-                {bestIds}
                 {select}
                 {reorder}
                 hidden={hiddenCards}
@@ -638,6 +628,8 @@
         {@render publicDiscards(view)}
       {:else if panel === 'showdown' && view.showdown}
         {@render showdownPanel(view.showdown)}
+      {:else if panel === 'cards'}
+        {@render allCards()}
       {:else if panel === 'sort'}
         {@render sortControls(true)}
       {:else if panel === 'trash'}
@@ -654,6 +646,7 @@
     role="group"
     aria-label="Sort hand"
   >
+    <span class="sort-label">Sort:</span>
     {#each sortOptions as option (option.value)}
       <button
         class="secondary"
@@ -677,6 +670,37 @@
       {:else}<p>None</p>{/if}
     </div>
   {/each}
+{/snippet}
+
+{#snippet allCards()}
+  {@const deck = createStandardDeck()}
+  {@const currentGame = game}
+  {#each players as player (player)}
+    {@const zones = currentGame?.zones[player]}
+    <section class="card-owner">
+      <h3>
+        {faction[player]} · {zones
+          ? zones.hand.length +
+            zones.draw.length +
+            zones.discard.length +
+            zones.captured.length
+          : 26}
+      </h3>
+      {@render cardRow(
+        zones
+          ? [...zones.hand, ...zones.draw, ...zones.discard, ...zones.captured]
+          : deck.filter(
+              (card) => card.suit === 'hearts' || card.suit === 'diamonds',
+            ),
+      )}
+    </section>
+  {/each}
+  {#if currentGame?.trash.length}
+    <section class="card-owner">
+      <h3>Trashed · {currentGame.trash.length}</h3>
+      {@render cardRow(currentGame.trash)}
+    </section>
+  {/if}
 {/snippet}
 
 {#snippet roundHistory(current: NonNullable<typeof view>)}
@@ -744,6 +768,20 @@
 
   :global(.card-flight-front) {
     --card-width: 100%;
+  }
+
+  .sort-label {
+    align-self: center;
+    font-weight: 700;
+  }
+
+  .card-owner + .card-owner {
+    margin-top: 1rem;
+  }
+
+  .card-owner .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.3rem, 1fr));
   }
 
   @media (max-width: 36rem), (max-height: 32rem) and (pointer: coarse) {

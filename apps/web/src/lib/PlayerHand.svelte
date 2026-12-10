@@ -18,7 +18,6 @@
   let {
     cards,
     selection,
-    bestIds,
     select,
     reorder,
     hidden,
@@ -28,7 +27,6 @@
     hidden: readonly CardId[];
     busy: boolean;
     selection: readonly CardId[];
-    bestIds: readonly CardId[];
     select: (card: Card) => void;
     reorder: (source: CardId, target: CardId) => void;
   } = $props();
@@ -161,14 +159,10 @@
       <button
         type="button"
         aria-label={cardDisplay(card).label}
-        aria-describedby={bestIds.includes(card.id)
-          ? 'best-hand-card-description'
-          : undefined}
         aria-pressed={selection.includes(card.id)}
         data-hand-card={card.id}
         disabled={busy}
         class:in-flight={hidden.includes(card.id)}
-        class:best={bestIds.includes(card.id)}
         class:dragging={drag?.active && drag.card.id === card.id}
         onpointerdown={(event) => begin(event, card, index)}
         oncontextmenu={(event) => event.preventDefault()}
@@ -181,9 +175,6 @@
       </button>
     </div>
   {/each}
-  {#if bestIds.length}
-    <span id="best-hand-card-description" hidden>Part of the best hand</span>
-  {/if}
   {#if drag?.active}
     <div
       class="drag-card"
@@ -270,19 +261,6 @@
     outline: 2px solid #efca78;
     outline-offset: 2px;
   }
-  button.best {
-    position: relative;
-  }
-
-  button.best::after {
-    content: '';
-    position: absolute;
-    inset: auto 20% 4px;
-    height: 3px;
-    border-radius: 1rem;
-    background: #397261;
-  }
-
   button.dragging {
     opacity: 0.25;
   }
