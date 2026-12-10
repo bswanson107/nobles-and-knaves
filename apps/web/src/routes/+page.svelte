@@ -15,6 +15,7 @@
     GameState,
     Player,
   } from '@nobles-and-knaves/engine';
+  import HowToPlay from '$lib/HowToPlay.svelte';
   import CardFace from '$lib/CardFace.svelte';
   import PlayerHand from '$lib/PlayerHand.svelte';
   import { cardDisplay, faction } from '$lib/cards.js';
@@ -305,8 +306,8 @@
       <div>
         <h2 id="choose">Choose your faction</h2>
         <p>
-          Capture cards in showdowns, refine your deck, and build scoring hands
-          to win. You’ll play against the heuristic bot.
+          Play against the computer. Nobles start with hearts and diamonds.
+          Knaves start with clubs and spades.
         </p>
         <div class="actions">
           <button onclick={() => start('nobles')}
@@ -479,24 +480,9 @@
     </details>
   {/if}
 
-  <details class="rules">
-    <summary>How to play</summary>
-    <p>
-      Each faction starts with 26 cards. Both players draw seven cards per round
-      and take turns replacing cards twice. Then both hands are revealed.
-    </p>
-    <p>
-      Your five-card hand is selected automatically. Four of a kind earns 3 VP,
-      a full house earns 2, and three of a kind earns 1. Scoring hands take
-      priority during selection and lose to any non-scoring hand at showdown.
-    </p>
-    <p>
-      The first to 3 VP wins. If both reach 3 VP in the same round, the stronger
-      showdown hand wins, or the game ends in a draw if the hands are tied. If
-      the game continues, the showdown winner may steal, and the loser may
-      trash, subject to a seven-card deck minimum.
-    </p>
-  </details>
+  {#key !view}
+    <HowToPlay expanded={!view} />
+  {/key}
 </main>
 
 {#snippet showdownPanel(
@@ -506,7 +492,8 @@
   <p class="showdown-verdict">
     {showdown.winner
       ? faction[showdown.winner] + ' win the showdown.'
-      : 'The showdown is tied.'} Gold borders mark the mandatory five cards.
+      : 'The showdown is tied.'} Gold borders show which five cards the game picked
+    for each player.
   </p>
   <div class="revealed">
     {#each players as player (player)}
@@ -724,8 +711,7 @@
   .intro,
   .table,
   .public,
-  .history,
-  .rules {
+  .history {
     border-radius: 0.72rem;
     margin-top: 1rem;
   }
@@ -882,7 +868,6 @@
     grid-column: 1 / -1;
   }
   .public,
-  .rules,
   .history {
     border: 1px solid #d6c7b4;
     background: #fff9eb;

@@ -12,3 +12,37 @@ test('shows the game introduction on the built landing page', async ({
     page.getByText('A two-player deck-building poker game.', { exact: false }),
   ).toBeVisible();
 });
+
+test('opens the rules on arrival and keeps them available during play', async ({
+  page,
+}) => {
+  await page.goto('./');
+  const guide = page.getByRole('table', { name: 'Showdown hands' });
+  await expect(guide).toBeVisible();
+  await expect(guide.getByRole('rowheader')).toHaveText([
+    /Straight flush/,
+    /^Flush/,
+    /^Straight\s*Five/,
+    /Two pair/,
+    /One pair/,
+    /High card/,
+    /Three of a kind/,
+    /Full house/,
+    /Four of a kind/,
+  ]);
+  await expect(guide.getByRole('cell')).toHaveText([
+    '0 VP',
+    '0 VP',
+    '0 VP',
+    '0 VP',
+    '0 VP',
+    '0 VP',
+    '1 VP',
+    '2 VP',
+    '3 VP',
+  ]);
+  await page.getByRole('button', { name: 'Play as Knaves' }).click();
+  await expect(guide).toBeHidden();
+  await page.getByText('How to play', { exact: true }).click();
+  await expect(guide).toBeVisible();
+});

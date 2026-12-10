@@ -14,7 +14,7 @@ const selectionOrder = [
 
 export type HandCategory = (typeof selectionOrder)[number];
 
-const showdownOrder: readonly HandCategory[] = [
+export const showdownOrder: readonly HandCategory[] = [
   'straight-flush',
   'flush',
   'straight',
@@ -25,6 +25,18 @@ const showdownOrder: readonly HandCategory[] = [
   'full-house',
   'four-of-a-kind',
 ];
+
+export const handPoints: Readonly<Record<HandCategory, number>> = {
+  'straight-flush': 0,
+  flush: 0,
+  straight: 0,
+  'two-pair': 0,
+  'one-pair': 0,
+  'high-card': 0,
+  'three-of-a-kind': 1,
+  'full-house': 2,
+  'four-of-a-kind': 3,
+};
 
 const straightOrder = [
   '14,13,12,11,10',
@@ -76,18 +88,17 @@ function classify(cards: readonly Card[]): EvaluatedHand {
   function result(
     category: HandCategory,
     tiebreak: readonly number[],
-    vp = 0,
   ): EvaluatedHand {
-    return { category, tiebreak, vp, selectedIds };
+    return { category, tiebreak, vp: handPoints[category], selectedIds };
   }
 
   if (straightIndex >= 0 && flush)
     return result('straight-flush', [straightStrength]);
-  if (pattern === '41') return result('four-of-a-kind', groupedRanks, 3);
-  if (pattern === '32') return result('full-house', groupedRanks, 2);
+  if (pattern === '41') return result('four-of-a-kind', groupedRanks);
+  if (pattern === '32') return result('full-house', groupedRanks);
   if (flush) return result('flush', ranks);
   if (straightIndex >= 0) return result('straight', [straightStrength]);
-  if (pattern === '311') return result('three-of-a-kind', groupedRanks, 1);
+  if (pattern === '311') return result('three-of-a-kind', groupedRanks);
   if (pattern === '221') return result('two-pair', groupedRanks);
   if (pattern === '2111') return result('one-pair', groupedRanks);
   return result('high-card', ranks);
