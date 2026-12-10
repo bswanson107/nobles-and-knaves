@@ -5,15 +5,18 @@ A two-player deck-building poker game played with one standard 52-card deck. Nob
 The project is digital-first to enable reproducible automated balance testing before physical tabletop playtesting.
 
 ## Documentation
+
 - [Rules v0.3](docs/RULES.md): authoritative gameplay specification.
 - [Design](docs/DESIGN.md): design goals and balance hypotheses.
 - [Architecture](docs/ARCHITECTURE.md): proposed implementation structure.
 - [Agent instructions](AGENTS.md): repository-wide engineering requirements.
 
 ## Status
-Documentation only. No application, dependencies, CI or deployment have been implemented yet.
+
+Milestone 1 provides the workspace, a placeholder web page, a simulator entry point, and CI. Gameplay begins in Milestone 2.
 
 ## Roadmap
+
 1. Scaffold pnpm TypeScript workspace, SvelteKit app and CI.
 2. Implement card model, seeded shuffle and exhaustive hand evaluator.
 3. Implement deterministic game engine and rule tests.
@@ -22,8 +25,38 @@ Documentation only. No application, dependencies, CI or deployment have been imp
 6. Add simulation reports, strategy comparisons and parameter sweeps.
 7. Conduct physical playtests and revise rules with owner approval.
 
-## Planned commands
-After scaffolding, document and verify `pnpm install`, `pnpm dev`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and `pnpm simulate`. These commands are not available yet.
+## Repository structure
+
+| Path                 | Purpose                                      |
+| -------------------- | -------------------------------------------- |
+| `apps/web`           | SvelteKit landing page and browser tests     |
+| `apps/simulator`     | Headless Node.js CLI scaffold                |
+| `packages/engine`    | Reserved for the shared game rules and state |
+| `packages/bots`      | Reserved for bot strategies                  |
+| `packages/analytics` | Reserved for simulation reporting            |
+| `docs`               | Game rules, design, and architecture         |
+| `.github/workflows`  | Pull request and main-branch verification    |
+
+## Development
+
+Use Node.js 24.22.3 (see `.nvmrc`) and pnpm 11.25.0 (see `packageManager` in `package.json`). Run these commands from the repository root.
+
+| Command                                                                 | Purpose                                                                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile`                                        | Install the locked workspace dependencies                                                           |
+| `pnpm dev`                                                              | Start the SvelteKit development server on port 3000                                                 |
+| `pnpm lint`                                                             | Run ESLint                                                                                          |
+| `pnpm format:check`                                                     | Check Prettier formatting                                                                           |
+| `pnpm format`                                                           | Apply Prettier formatting                                                                           |
+| `pnpm typecheck`                                                        | Check TypeScript and Svelte across the workspace                                                    |
+| `pnpm test`                                                             | Run the Vitest suite                                                                                |
+| `pnpm --filter @nobles-and-knaves/web exec playwright install chromium` | Install Chromium for Playwright (add `--with-deps` if system dependencies are missing)              |
+| `pnpm test:e2e`                                                         | Build and serve the static site for the Playwright smoke test                                       |
+| `pnpm build`                                                            | Build the static site to `apps/web/build` and compile the Node packages to their `dist` directories |
+| `pnpm simulate`                                                         | Run the simulator placeholder from TypeScript with Node.js                                          |
+
+If browser downloads are restricted, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the path of an installed Chromium binary when running `pnpm test:e2e`.
 
 ## Deployment
+
 Target GitHub Actions for CI and simulation jobs, and Vercel for browser deployment. No paid infrastructure, backend or account system is required for the prototype.

@@ -1,0 +1,13 @@
+{
+  "name": "@nobles-and-knaves/simulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node src/index.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0"
+  }
+}
