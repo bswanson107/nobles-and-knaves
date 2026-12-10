@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { strategies } from '@nobles-and-knaves/bots';
   import {
     applyAction,
@@ -17,17 +18,24 @@
   import CardFace from '$lib/CardFace.svelte';
   import PlayerHand from '$lib/PlayerHand.svelte';
   import { cardDisplay, faction } from '$lib/cards.js';
+  import { allowsMotion, flyCard } from '$lib/card-motion.js';
 
   let game = $state.raw<GameState | null>(null);
   let human = $state<Player>('nobles');
   let seed = $state(0);
   let selection = $state<CardId[]>([]);
   let reviewing = $state(false);
+  let stagedHand = $state.raw<readonly Card[] | null>(null);
+  let hiddenCards = $state<CardId[]>([]);
+  let busy = $state(false);
+  let table = $state<InstanceType<typeof globalThis.HTMLElement>>();
+  let drawPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
+  let discardPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
   let handOrder = $state<'dealt' | 'suit' | 'rank' | 'custom'>('dealt');
   let customOrder = $state<CardId[]>([]);
   let view = $derived(game && getPlayerView(game, human));
   let orderedHand = $derived.by(() => {
-    const hand = view?.hand ?? [];
+    const hand = stagedHand ?? view?.hand ?? [];
     const bySuit = (a: Card, b: Card) =>
       suits.indexOf(a.suit) - suits.indexOf(b.suit);
     const byRank = (a: Card, b: Card) => b.rank - a.rank;
@@ -105,13 +113,14 @@
     customOrder = [];
     game = createGame({}, seed);
     advanceBot();
+    void dealOpeningHand();
   }
 
-  function apply(action: GameAction) {
+  function apply(action: GameAction, next?: GameState) {
     if (!game) return;
     const previousShowdown = game.showdown;
     const previousRound = game.round;
-    game = applyAction(game, action);
+    game = next ?? applyAction(game, action);
     if (handOrder === 'custom') {
       customOrder =
         game.round === previousRound ? orderedHand.map((card) => card.id) : [];
@@ -137,6 +146,7 @@
   function continueRound() {
     reviewing = false;
     advanceBot();
+    void dealOpeningHand();
   }
 
   function select(card: Card) {
@@ -157,10 +167,86 @@
     }
   }
 
-  function submit() {
-    if (!validSelection) return;
-    apply(validSelection);
+  function handCard(id: CardId) {
+    return table?.querySelector(`[data-hand-card="${id}"]`)?.firstElementChild;
+  }
+
+  async function dealCards(ids: CardId[]) {
+    hiddenCards = ids;
+    await tick();
+    if (!drawPile) return;
+    const from = drawPile.getBoundingClientRect();
+    await Promise.allSettled(
+      ids.map((id, index) => {
+        const face = handCard(id);
+        return (
+          face &&
+          flyCard(face, from, face.getBoundingClientRect(), 'deal', index)
+        );
+      }),
+    );
+  }
+
+  async function dealOpeningHand() {
+    if (!view || reviewing || view.turn.phase !== 'discard' || !allowsMotion())
+      return;
+    busy = true;
+    try {
+      await dealCards(view.hand.map((card) => card.id));
+    } finally {
+      hiddenCards = [];
+      busy = false;
+    }
+  }
+
+  async function submit() {
+    const action = validSelection;
+    if (!game || !action || busy) return;
+    const round = game.round;
+    if (
+      action.type === 'discard' &&
+      action.cards.length &&
+      discardPile &&
+      allowsMotion()
+    ) {
+      const next = applyAction(game, action);
+      const hand =
+        next.showdown === game.showdown
+          ? next.zones[human].hand
+          : next.showdown!.revealed[human];
+      const previousIds = new Set(
+        game.zones[human].hand.map((card) => card.id),
+      );
+      busy = true;
+      hiddenCards = [...action.cards];
+      try {
+        const to = discardPile.getBoundingClientRect();
+        await Promise.allSettled(
+          action.cards.map((id, index) => {
+            const face = handCard(id);
+            return (
+              face &&
+              flyCard(face, face.getBoundingClientRect(), to, 'discard', index)
+            );
+          }),
+        );
+        stagedHand = hand;
+        await dealCards(
+          hand
+            .filter((card) => !previousIds.has(card.id))
+            .map((card) => card.id),
+        );
+      } finally {
+        stagedHand = null;
+        hiddenCards = [];
+        apply(action, next);
+        busy = false;
+      }
+    } else {
+      apply(action);
+    }
     advanceBot();
+    if (game && game.round !== round && !reviewing) void dealOpeningHand();
   }
 
   const category = (name: string) => name.replaceAll('-', ' ');
@@ -207,6 +293,7 @@
     </div>
     {#if view}<button
         class="secondary"
+        disabled={busy}
         onclick={() => {
           game = null;
         }}>New game</button
@@ -248,7 +335,7 @@
       <p>First to {view.config.targetVp} VP</p>
     </section>
 
-    <section class="table" aria-labelledby="round-title">
+    <section class="table" bind:this={table} aria-labelledby="round-title">
       <div class="table-heading">
         <h2 id="round-title">
           Round {reviewing && view.showdown ? view.showdown.round : view.round}
@@ -258,73 +345,102 @@
           >{/if}
       </div>
 
-      {#if view.result || (reviewing && view.showdown)}
-        {#if view.result}
-          <h3 class="result" role="status">
-            {view.result.winner === null
-              ? 'Game ends in a draw'
-              : view.result.winner === human
-                ? 'You win!'
-                : 'The bot wins'}
-          </h3>
-        {/if}
-        {#if view.showdown}
-          {@render showdownPanel(view.showdown)}
-        {/if}
-        {#if view.result}
-          <button onclick={() => start(human)}>Play again</button>
-        {:else}
-          <button onclick={continueRound}>Continue</button>
-        {/if}
-      {:else if phase === 'discard'}
-        <h3>Your hand</h3>
-        <p>
-          Select cards to replace, or pass. Your draw pile has {view.players[
-            human
-          ].drawCount} cards left.
-        </p>
-        <div class="hand-tools" role="group" aria-label="Sort hand">
-          <button
-            class="secondary"
-            aria-pressed={handOrder === 'suit'}
-            onclick={() => {
-              handOrder = 'suit';
-            }}>Sort by suit</button
-          >
-          <button
-            class="secondary"
-            aria-pressed={handOrder === 'rank'}
-            onclick={() => {
-              handOrder = 'rank';
-            }}>Sort by rank</button
-          >
+      {#key `${view.round}:${reviewing ? 'showdown' : phase}`}
+        <div class="phase-content">
+          {#if view.result || (reviewing && view.showdown)}
+            {#if view.showdown}
+              {@render showdownPanel(view.showdown)}
+            {/if}
+            {#if view.result}
+              <h3 class="result" role="status">
+                {view.result.winner === null
+                  ? 'Game ends in a draw'
+                  : view.result.winner === human
+                    ? 'You win!'
+                    : 'The bot wins'}
+              </h3>
+            {/if}
+            {#if view.result}
+              <button onclick={() => start(human)}>Play again</button>
+            {:else}
+              <button onclick={continueRound}>Continue</button>
+            {/if}
+          {:else if phase === 'discard'}
+            <h3>Your hand</h3>
+            <p>Select cards to replace, or pass.</p>
+            <div class="piles">
+              <div>
+                <span bind:this={drawPile} class="pile-back" aria-hidden="true"
+                  >♦</span
+                >
+                Draw · {view.players[human].drawCount}
+              </div>
+              <div>
+                <span
+                  bind:this={discardPile}
+                  class="pile-discard"
+                  aria-hidden="true">♠</span
+                >
+                Discard · {view.players[human].discard.length}
+              </div>
+            </div>
+            <div class="hand-tools" role="group" aria-label="Sort hand">
+              <button
+                class="secondary"
+                disabled={busy}
+                aria-pressed={handOrder === 'suit'}
+                onclick={() => {
+                  handOrder = 'suit';
+                }}>Sort by suit</button
+              >
+              <button
+                class="secondary"
+                disabled={busy}
+                aria-pressed={handOrder === 'rank'}
+                onclick={() => {
+                  handOrder = 'rank';
+                }}>Sort by rank</button
+              >
+            </div>
+            <p id="hand-reorder-instructions" class="hand-hint">
+              Drag cards to reorder, or use Alt + Left/Right on a focused card.
+            </p>
+            <PlayerHand
+              cards={orderedHand}
+              {selection}
+              {select}
+              {reorder}
+              hidden={hiddenCards}
+              {busy}
+            />
+            <button onclick={submit} disabled={!validSelection || busy}
+              >{selection.length
+                ? `Redraw ${selection.length}`
+                : 'Pass'}</button
+            >
+          {:else if phase === 'steal' && view.showdown}
+            <h3>Steal a card</h3>
+            <p>Choose any of the bot’s seven revealed cards, or pass.</p>
+            {@render cardRow(view.showdown.revealed[rival], true)}
+            <button onclick={submit} disabled={!validSelection || busy}
+              >{selection.length ? 'Steal selected card' : 'Pass'}</button
+            >
+          {:else if phase === 'trash'}
+            <h3>Trash a card</h3>
+            <p>
+              Remove one card from your hand or discards permanently, or pass.
+            </p>
+            {@render cardRow(orderedHand, true)}
+            {#if view.players[human].discard.length}
+              <h4>Your discards</h4>
+              {@render cardRow(view.players[human].discard, true)}
+            {/if}
+            <button onclick={submit} disabled={!validSelection || busy}
+              >{selection.length ? 'Trash selected card' : 'Pass'}</button
+            >
+          {/if}
         </div>
-        <p id="hand-reorder-instructions" class="hand-hint">
-          Drag cards to reorder, or use Alt + Left/Right on a focused card.
-        </p>
-        <PlayerHand cards={orderedHand} {selection} {select} {reorder} />
-        <button onclick={submit} disabled={!validSelection}
-          >{selection.length ? `Redraw ${selection.length}` : 'Pass'}</button
-        >
-      {:else if phase === 'steal' && view.showdown}
-        <h3>Steal a card</h3>
-        <p>Choose any of the bot’s seven revealed cards, or pass.</p>
-        {@render cardRow(view.showdown.revealed[rival], true)}
-        <button onclick={submit} disabled={!validSelection}
-          >{selection.length ? 'Steal selected card' : 'Pass'}</button
-        >
-      {:else if phase === 'trash'}
-        <h3>Trash a card</h3>
-        <p>Remove one card from your hand or discards permanently, or pass.</p>
-        {@render cardRow(orderedHand, true)}
-        {#if view.players[human].discard.length}
-          <h4>Your discards</h4>
-          {@render cardRow(view.players[human].discard, true)}
-        {/if}
-        <button onclick={submit} disabled={!validSelection}
-          >{selection.length ? 'Trash selected card' : 'Pass'}</button
-        >
-      {/if}
+      {/key}
     </section>
 
     {#if !reviewing && !view.result}
@@ -386,15 +502,15 @@
 {#snippet showdownPanel(
   showdown: NonNullable<NonNullable<typeof view>['showdown']>,
 )}
-  <h3>Showdown</h3>
-  <p>
+  <h3 class="showdown-title">Showdown</h3>
+  <p class="showdown-verdict">
     {showdown.winner
       ? faction[showdown.winner] + ' win the showdown.'
       : 'The showdown is tied.'} Gold borders mark the mandatory five cards.
   </p>
   <div class="revealed">
     {#each players as player (player)}
-      <div>
+      <div class="showdown-hand" class:winner={showdown.winner === player}>
         <h4>
           {faction[player]} · {category(showdown.selected[player].category)} · +{showdown
             .selected[player].vp} VP
@@ -410,6 +526,152 @@
 {/snippet}
 
 <style>
+  :global(.card-flight) {
+    position: fixed;
+    z-index: 20;
+    pointer-events: none;
+    transform-style: preserve-3d;
+  }
+
+  :global(.card-flight-front),
+  :global(.card-flight-back) {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+  }
+
+  :global(.card-flight-back),
+  .pile-back,
+  .pile-discard {
+    display: grid;
+    place-items: center;
+    border: 1px solid #d7b475;
+    border-radius: 0.28rem;
+    background: repeating-linear-gradient(
+      45deg,
+      #284b40 0 4px,
+      #203c35 4px 8px
+    );
+    color: #f1d392;
+    font-family: Georgia, serif;
+  }
+
+  :global(.card-flight-back) {
+    transform: rotateY(180deg);
+    font-size: 1.5rem;
+  }
+
+  .piles {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0.65rem 0;
+    color: #f0e2c8;
+    font-size: 0.82rem;
+  }
+
+  .piles > div {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .pile-back,
+  .pile-discard {
+    width: 1.4rem;
+    height: 1.9rem;
+  }
+  .pile-discard {
+    background: #f7f2e8;
+    color: #791e2a;
+  }
+
+  .phase-content {
+    animation: fade-in 160ms ease-out both;
+  }
+  .showdown-title {
+    animation: showdown-title 210ms ease-out both;
+  }
+  .showdown-verdict,
+  .result {
+    animation: phase-enter 180ms 440ms ease-out both;
+  }
+
+  .showdown-hand {
+    padding: 0.55rem;
+    border: 1px solid #719081;
+    border-radius: 0.6rem;
+    animation: showdown-hand 280ms 360ms ease-out both;
+  }
+
+  .showdown-hand.winner {
+    border-color: #efca78;
+    background: #29463a;
+    box-shadow: 0 0 16px #efca7833;
+    animation-name: showdown-winner;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes phase-enter {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes showdown-title {
+    from {
+      opacity: 0;
+      transform: translateY(5px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes showdown-hand {
+    from {
+      opacity: 0.48;
+    }
+    to {
+      opacity: 0.78;
+    }
+  }
+
+  @keyframes showdown-winner {
+    from {
+      opacity: 0.48;
+      border-color: #719081;
+      background: transparent;
+      box-shadow: none;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .phase-content,
+    .showdown-title,
+    .showdown-verdict,
+    .showdown-hand,
+    .showdown-hand.winner,
+    .result {
+      animation: none;
+    }
+  }
   :global(body) {
     margin: 0;
     background: #f7f2e8;
@@ -587,6 +849,18 @@
   .hand-hint {
     color: #f0e2c8;
     font-size: 0.82rem;
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .card-button {
+      transition: transform 140ms ease;
+    }
+    .card-button:hover {
+      transform: translateY(-4px);
+    }
+    .card-button:active {
+      transform: translateY(1px) scale(0.95);
+    }
   }
 
   .card-button {

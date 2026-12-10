@@ -97,6 +97,7 @@ test('sorts and rearranges a hand without losing selections or custom order', as
   const suits = ['clubs', 'diamonds', 'hearts', 'spades'];
   const suit = (id: string) => suits.indexOf(id.split('-')[0]!);
   const rank = (id: string) => Number(id.split('-')[1]);
+  await expect(cards).toHaveCount(7);
   const dealt = await ids();
   const chosen = cards.first();
   const chosenName = (await chosen.getAttribute('aria-label'))!;
@@ -137,6 +138,7 @@ test('sorts and rearranges a hand without losing selections or custom order', as
     .getByRole('button', { pressed: true })
     .getAttribute('data-hand-card'))!;
   await page.getByRole('button', { name: 'Redraw 1' }).click();
+  await expect(cards).toHaveCount(7);
   expect((await ids()).slice(0, -1)).toEqual(
     custom.filter((id) => id !== removed),
   );
@@ -154,6 +156,7 @@ test('supports touch dragging on a small screen', async ({ browser }) => {
   const cards = page
     .getByRole('group', { name: 'Your cards' })
     .getByRole('button');
+  await expect(cards.first()).toBeVisible();
   const firstId = await cards.first().getAttribute('data-hand-card');
   const secondId = await cards.nth(1).getAttribute('data-hand-card');
   const first = (await cards.first().boundingBox())!;
@@ -181,4 +184,77 @@ test('supports touch dragging on a small screen', async ({ browser }) => {
     page.getByRole('button', { name: 'Pass', exact: true }),
   ).toBeVisible();
   await page.close();
+});
+
+test('moves a discard to the pile, flips the replacement, and stages the showdown winner', async ({
+  page,
+}) => {
+  await page.goto('./?seed=2');
+  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  const hand = page.getByRole('group', { name: 'Your cards' });
+  await expect(hand.getByRole('button')).toHaveCount(7);
+  const first = hand.getByRole('button').first();
+  await first.hover();
+  await expect(first).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -4)');
+  await page.mouse.down();
+  await expect(first).toHaveCSS('transform', 'matrix(0.95, 0, 0, 0.95, 0, 1)');
+  await page.mouse.up();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+
+  // Register before the click so the test observes even very short flights.
+  const flights = page.evaluate(
+    () =>
+      new Promise<string[]>((resolve) => {
+        const sequence: string[] = [];
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            for (const node of record.addedNodes) {
+              if (
+                node instanceof Element &&
+                node.classList.contains('card-flight')
+              ) {
+                sequence.push(
+                  node.querySelector('.card-flight-back') ? 'deal' : 'discard',
+                );
+              }
+            }
+          }
+          if (sequence.length === 2) {
+            observer.disconnect();
+            resolve(sequence);
+          }
+        });
+        observer.observe(document.body, { childList: true });
+      }),
+  );
+  await page.getByRole('button', { name: 'Redraw 1' }).click();
+  expect(await flights).toEqual(['discard', 'deal']);
+  await expect(page.locator('.card-flight')).toHaveCount(0);
+  await expect(page.getByText('Discard · 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Showdown' })).toBeVisible();
+  await expect(page.locator('.showdown-hand')).toHaveCount(2);
+  const winner = page.locator('.showdown-hand.winner');
+  await expect(winner).toHaveCSS('animation-delay', '0.36s');
+  await expect(winner).toHaveCSS('opacity', '1');
+});
+
+test('reduced motion updates cards immediately and skips showdown staging', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?seed=2');
+  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  const hand = page.getByRole('group', { name: 'Your cards' });
+  await expect(hand.getByRole('button')).toHaveCount(7);
+  await hand.getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Redraw 1' }).click();
+  await expect(page.getByText('Discard · 1')).toBeVisible();
+  await expect(page.locator('.card-flight')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pass', exact: true }).click();
+  await expect(page.locator('.showdown-hand.winner')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
 });

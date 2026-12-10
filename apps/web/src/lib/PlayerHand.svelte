@@ -17,8 +17,12 @@
     selection,
     select,
     reorder,
+    hidden,
+    busy,
   }: {
     cards: readonly Card[];
+    hidden: readonly CardId[];
+    busy: boolean;
     selection: readonly CardId[];
     select: (card: Card) => void;
     reorder: (source: CardId, target: CardId) => void;
@@ -103,6 +107,8 @@
       aria-label={cardDisplay(card).label}
       aria-pressed={selection.includes(card.id)}
       data-hand-card={card.id}
+      disabled={busy}
+      class:in-flight={hidden.includes(card.id)}
       class:drop-target={target === card.id && drag?.source !== card.id}
       class:dragging={drag?.source === card.id && target !== null}
       onpointerdown={(event) => begin(event, card.id)}
@@ -136,6 +142,38 @@
     cursor: grab;
     touch-action: none;
     user-select: none;
+    transition:
+      transform 140ms ease,
+      box-shadow 140ms ease;
+  }
+
+  button:not(:disabled):active {
+    transform: translateY(1px) scale(0.95);
+  }
+
+  button.in-flight {
+    visibility: hidden;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    button:not(:disabled):not(.dragging):hover {
+      transform: translateY(-4px);
+      box-shadow: 0 5px 8px #0b141080;
+    }
+
+    button:not(:disabled):not(.dragging):active {
+      transform: translateY(1px) scale(0.95);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button {
+      transition: none;
+    }
+    button:not(:disabled):not(.dragging):hover,
+    button:not(:disabled):not(.dragging):active {
+      transform: none;
+    }
   }
 
   button:focus-visible {
