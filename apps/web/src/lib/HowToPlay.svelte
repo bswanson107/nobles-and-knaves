@@ -96,6 +96,8 @@
   }
 
   summary {
+    align-content: center;
+    min-height: 44px;
     cursor: pointer;
   }
 

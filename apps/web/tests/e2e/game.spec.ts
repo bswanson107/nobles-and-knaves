@@ -61,8 +61,15 @@ test('plays a complete seeded match with redraw, steal, trash, and restart', asy
 });
 
 test('starts a Knaves match on a narrow screen', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 320, height: 800 });
   await page.goto('./?seed=2');
+  await expect(
+    page.getByRole('table', { name: 'Showdown hands' }),
+  ).toBeVisible();
+  const landingOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth,
+  );
+  expect(landingOverflow).toBeLessThanOrEqual(320);
   await page.getByRole('button', { name: 'Play as Knaves' }).click();
   await expect(
     page
@@ -76,7 +83,23 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
   ).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(360);
+  ).toBeLessThanOrEqual(320);
+
+  const hand = page.getByRole('group', { name: 'Your cards' });
+  const cards = hand.getByRole('button');
+  await expect(cards).toHaveCount(7);
+  await expect(cards.first().locator('.corner span')).toBeHidden();
+  await expect(cards.first().locator('.suit')).toBeVisible();
+  const cardBounds = await Promise.all(
+    (await cards.all()).map((card) => card.boundingBox()),
+  );
+  expect(
+    cardBounds.every((box) => box && box.width >= 44 && box.height >= 44),
+  ).toBe(true);
+  expect(cardBounds[3]?.y).toBe(cardBounds[0]?.y);
+  expect(cardBounds[4]?.y).toBeGreaterThan(cardBounds[0]!.y);
+  expect(cardBounds[6]?.y).toBe(cardBounds[4]?.y);
+
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(
     page.getByRole('heading', { name: 'Choose your faction' }),

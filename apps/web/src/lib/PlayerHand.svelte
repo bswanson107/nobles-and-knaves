@@ -140,11 +140,25 @@
     border-radius: 0.4rem;
     background: transparent;
     cursor: grab;
-    touch-action: none;
+    touch-action: pan-y pinch-zoom;
     user-select: none;
     transition:
       transform 140ms ease,
       box-shadow 140ms ease;
+  }
+
+  @media (max-width: 36rem) {
+    .hand {
+      --card-width: 100%;
+      --card-suit-size: 1.65rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 3.6rem));
+      gap: 0.55rem;
+    }
+
+    button {
+      min-height: 44px;
+    }
   }
 
   button:not(:disabled):active {

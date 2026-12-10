@@ -23,7 +23,7 @@
   .card {
     box-sizing: border-box;
     display: grid;
-    width: clamp(2.55rem, 8.2vw, 4.35rem);
+    width: var(--card-width, clamp(2.75rem, 8.2vw, 4.35rem));
     aspect-ratio: 0.7;
     border: 1px solid #cdbfa9;
     border-radius: 0.4rem;
@@ -57,10 +57,28 @@
   }
 
   .small {
-    width: 2.3rem;
+    width: var(--card-width, 2.3rem);
     font-size: 0.8rem;
   }
   .small .suit {
     font-size: 1.1rem;
+  }
+  @media (max-width: 36rem), (hover: none) and (pointer: coarse) {
+    .corner {
+      top: 0.22rem;
+    }
+
+    .corner span {
+      display: none;
+    }
+
+    .suit {
+      margin-top: 0;
+      font-size: var(--card-suit-size, 1.15rem);
+    }
+
+    .small .suit {
+      font-size: var(--card-suit-size, 1rem);
+    }
   }
 </style>

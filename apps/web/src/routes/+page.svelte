@@ -266,7 +266,10 @@
   interactive = false,
   selected: readonly CardId[] = [],
 )}
-  <div class="cards">
+  <div
+    class="cards"
+    class:full-hand={cards.length === 7 && (interactive || selected.length > 0)}
+  >
     {#each cards as card (card.id)}
       {#if interactive && eligible.has(card.id)}
         <button
@@ -404,7 +407,13 @@
               >
             </div>
             <p id="hand-reorder-instructions" class="hand-hint">
-              Drag cards to reorder, or use Alt + Left/Right on a focused card.
+              <span class="pointer-hint"
+                >Drag cards to reorder, or use Alt + Left/Right on a focused
+                card.</span
+              >
+              <span class="touch-hint"
+                >Swipe sideways on a card to start moving it.</span
+              >
             </p>
             <PlayerHand
               cards={orderedHand}
@@ -525,6 +534,16 @@
     position: absolute;
     inset: 0;
     backface-visibility: hidden;
+  }
+
+  :global(.card-flight-front) {
+    --card-width: 100%;
+  }
+
+  @media (max-width: 36rem) {
+    :global(.card-flight-front) {
+      --card-suit-size: 1.65rem;
+    }
   }
 
   :global(.card-flight-back),
@@ -884,12 +903,84 @@
     color: #f1d392;
     margin-bottom: 0.8rem;
   }
-  @media (max-width: 32rem) {
+  .touch-hint {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    button,
+    .hand-tools button,
+    summary {
+      min-height: 44px;
+    }
+
+    summary {
+      align-content: center;
+    }
+
+    .pointer-hint {
+      display: none;
+    }
+
+    .touch-hint {
+      display: inline;
+    }
+  }
+
+  @media (max-width: 36rem) {
+    .masthead {
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
     .emblem {
       display: none;
     }
+
+    .intro > div:first-child {
+      width: 100%;
+    }
+
+    .actions,
+    .hand-tools {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem;
+    }
+
+    button,
+    .hand-tools button {
+      min-height: 44px;
+    }
+
+    .actions button {
+      padding-inline: 0.4rem;
+    }
+
     .seat {
       gap: 0.3rem;
+      padding-inline: 0.55rem;
+    }
+
+    .seat small {
+      white-space: normal;
+    }
+
+    .phase-content > button {
+      width: 100%;
+    }
+
+    .full-hand {
+      --card-width: 100%;
+      --card-suit-size: 1.65rem;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 3.6rem));
+      gap: 0.55rem;
+    }
+
+    summary {
+      align-content: center;
+      min-height: 44px;
     }
   }
 </style>
