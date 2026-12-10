@@ -13,7 +13,7 @@ The project is digital-first to enable reproducible automated balance testing be
 
 ## Status
 
-Milestone 2 provides the standard deck, seeded shuffle, and mandatory hand evaluator. The deployed site shows the landing page while the game state and browser gameplay are built in later milestones.
+Milestone 3 adds the deterministic round engine, including discard and redraw turns, showdown scoring, stealing, trashing, and player views. The deployed site shows the landing page while bots and browser gameplay are built in later milestones.
 
 ## Roadmap
 
@@ -27,15 +27,15 @@ Milestone 2 provides the standard deck, seeded shuffle, and mandatory hand evalu
 
 ## Repository structure
 
-| Path                 | Purpose                                       |
-| -------------------- | --------------------------------------------- |
-| `apps/web`           | SvelteKit landing page and browser tests      |
-| `apps/simulator`     | Headless Node.js CLI scaffold                 |
-| `packages/engine`    | Shared card model, shuffle and hand evaluator |
-| `packages/bots`      | Reserved for bot strategies                   |
-| `packages/analytics` | Reserved for simulation reporting             |
-| `docs`               | Game rules, design, and architecture          |
-| `.github/workflows`  | Pull request and main-branch verification     |
+| Path                 | Purpose                                     |
+| -------------------- | ------------------------------------------- |
+| `apps/web`           | SvelteKit landing page and browser tests    |
+| `apps/simulator`     | Headless Node.js CLI scaffold               |
+| `packages/engine`    | Shared game rules, state and hand evaluator |
+| `packages/bots`      | Reserved for bot strategies                 |
+| `packages/analytics` | Reserved for simulation reporting           |
+| `docs`               | Game rules, design, and architecture        |
+| `.github/workflows`  | Pull request and main-branch verification   |
 
 ## Development
 
