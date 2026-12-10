@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import {
+  createStandardDeck,
+  selectMandatoryHand,
+} from '@nobles-and-knaves/engine';
 
 test('plays a complete seeded match with redraw, steal, trash, and restart', async ({
   page,
@@ -108,11 +112,9 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
     (await cards.all()).map((card) => card.boundingBox()),
   );
   expect(
-    cardBounds.every((box) => box && box.width >= 44 && box.height >= 44),
+    cardBounds.every((box) => box && box.width >= 24 && box.height >= 44),
   ).toBe(true);
-  expect(cardBounds[3]?.y).toBe(cardBounds[0]?.y);
-  expect(cardBounds[4]?.y).toBeGreaterThan(cardBounds[0]!.y);
-  expect(cardBounds[6]?.y).toBe(cardBounds[4]?.y);
+  expect(cardBounds.every((box) => box?.y === cardBounds[0]?.y)).toBe(true);
 
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(
@@ -133,7 +135,10 @@ test('keeps the mobile match on one screen and opens reference dialogs', async (
   await page.getByRole('button', { name: 'Play as Nobles' }).tap();
   await page.getByRole('button', { name: 'Sort', exact: true }).tap();
   const sort = page.getByRole('dialog', { name: 'Sort hand' });
-  await sort.getByRole('button', { name: 'Sort by suit' }).tap();
+  await sort.getByRole('button', { name: 'Best hand' }).tap();
+  await expect(page.locator('[data-hand-card][aria-describedby]')).toHaveCount(
+    5,
+  );
   await expect(sort).toBeHidden();
   await page.reload();
   await page.getByRole('button', { name: 'Play as Nobles' }).tap();
@@ -153,8 +158,15 @@ test('keeps the mobile match on one screen and opens reference dialogs', async (
   const cards = table.getByRole('button', {
     name: / of (clubs|diamonds|hearts|spades)$/,
   });
+  const discarded = await cards.first().getAttribute('aria-label');
   await cards.first().tap();
   await table.getByRole('button', { name: 'Redraw 1' }).tap();
+  const publicDiscards = page.getByRole('region', { name: 'Public discards' });
+  await expect(publicDiscards.getByText('Nobles')).toBeVisible();
+  await expect(publicDiscards.getByText('Knaves')).toBeVisible();
+  await expect(
+    publicDiscards.getByRole('img', { name: discarded! }),
+  ).toBeVisible();
   let sawShowdown = false;
   let choseDiscard = false;
   for (let action = 0; action < 30; action++) {
@@ -241,6 +253,17 @@ test('sorts and rearranges a hand without losing selections or custom order', as
     hand.getByRole('button', { name: chosenName, exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 
+  await page.getByRole('button', { name: 'Best hand' }).click();
+  const best = selectMandatoryHand(
+    createStandardDeck().filter((card) => dealt.includes(card.id)),
+  );
+  expect((await ids()).slice(0, 5).sort()).toEqual(
+    [...best.selectedIds].sort(),
+  );
+  await expect(hand.locator('[data-hand-card][aria-describedby]')).toHaveCount(
+    5,
+  );
+
   await page.getByRole('button', { name: 'Sort by rank' }).click();
   const ranked = [...dealt].sort(
     (a, b) => rank(b) - rank(a) || suit(a) - suit(b),
@@ -276,7 +299,9 @@ test('sorts and rearranges a hand without losing selections or custom order', as
   await expect(hand.getByRole('button', { pressed: true })).toHaveCount(0);
 });
 
-test('supports touch dragging on a small screen', async ({ browser }) => {
+test('reorders with a touch drag before release and keeps the page still', async ({
+  browser,
+}) => {
   const page = await browser.newPage({
     viewport: { width: 360, height: 800 },
     hasTouch: true,
@@ -302,9 +327,12 @@ test('supports touch dragging on a small screen', async ({ browser }) => {
   await session.send('Input.dispatchTouchEvent', {
     type: 'touchMove',
     touchPoints: [
-      { x: second.x + second.width / 2, y: second.y + second.height / 2 },
+      { x: second.x + second.width / 2, y: second.y + second.height / 2 - 25 },
     ],
   });
+  await expect(cards.first()).toHaveAttribute('data-hand-card', secondId!);
+  await expect(cards.nth(1)).toHaveAttribute('data-hand-card', firstId!);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
   await session.send('Input.dispatchTouchEvent', {
     type: 'touchEnd',
     touchPoints: [],

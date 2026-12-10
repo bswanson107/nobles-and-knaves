@@ -32,7 +32,7 @@
     position: relative;
     text-align: left;
     font:
-      700 1rem/1 Georgia,
+      700 var(--card-rank-size, 1rem)/1 Georgia,
       serif;
   }
 
@@ -58,7 +58,7 @@
 
   .small {
     width: var(--card-width, 2.3rem);
-    font-size: 0.8rem;
+    font-size: var(--card-rank-size, 0.8rem);
   }
   .small .suit {
     font-size: 1.1rem;

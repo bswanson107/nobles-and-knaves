@@ -6,6 +6,7 @@
     createGame,
     getPlayerView,
     players,
+    selectMandatoryHand,
     suits,
   } from '@nobles-and-knaves/engine';
   import type {
@@ -32,7 +33,14 @@
   let table = $state<InstanceType<typeof globalThis.HTMLElement>>();
   let drawPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
   let discardPile = $state<InstanceType<typeof globalThis.HTMLElement>>();
-  let handOrder = $state<'dealt' | 'suit' | 'rank' | 'custom'>('dealt');
+  const sortOptions = [
+    { value: 'suit', label: 'Sort by suit' },
+    { value: 'rank', label: 'Sort by rank' },
+    { value: 'best', label: 'Best hand' },
+  ] as const;
+  let handOrder = $state<'dealt' | 'suit' | 'rank' | 'best' | 'custom'>(
+    'dealt',
+  );
   let customOrder = $state<CardId[]>([]);
   let view = $derived(game && getPlayerView(game, human));
   const panelTitles = {
@@ -54,8 +62,14 @@
     panelBody.scrollTop = 0;
   }
 
+  const hand = $derived(stagedHand ?? view?.hand ?? []);
+  const bestIds = $derived(
+    handOrder === 'best' && hand.length === 7
+      ? selectMandatoryHand(hand).selectedIds
+      : [],
+  );
+
   let orderedHand = $derived.by(() => {
-    const hand = stagedHand ?? view?.hand ?? [];
     const bySuit = (a: Card, b: Card) =>
       suits.indexOf(a.suit) - suits.indexOf(b.suit);
     const byRank = (a: Card, b: Card) => b.rank - a.rank;
@@ -63,6 +77,13 @@
       return [...hand].sort((a, b) => bySuit(a, b) || byRank(a, b));
     if (handOrder === 'rank')
       return [...hand].sort((a, b) => byRank(a, b) || bySuit(a, b));
+    if (handOrder === 'best')
+      return [...hand].sort(
+        (a, b) =>
+          Number(bestIds.includes(b.id)) - Number(bestIds.includes(a.id)) ||
+          byRank(a, b) ||
+          bySuit(a, b),
+      );
     if (handOrder === 'custom') {
       const positions = new Map(customOrder.map((id, index) => [id, index]));
       return [...hand].sort(
@@ -288,7 +309,9 @@
 )}
   <div
     class="cards"
-    class:full-hand={cards.length === 7 && (interactive || selected.length > 0)}
+    class:full-hand={cards.length > 0 &&
+      cards.length <= 7 &&
+      (interactive || selected.length > 0)}
   >
     {#each cards as card (card.id)}
       {#if interactive && eligible.has(card.id)}
@@ -388,137 +411,184 @@
       {/if}
     </nav>
 
-    <section class="table" bind:this={table} aria-labelledby="round-title">
-      <div class="table-heading">
-        <h2 id="round-title">
-          Round {reviewing && view.showdown ? view.showdown.round : view.round}
-        </h2>
-        {#if !reviewing && phase === 'discard'}<span
-            >Redraw {discardNumber} of {view.config.discardTurns}</span
-          >{/if}
-      </div>
-
-      {#key `${view.round}:${reviewing ? 'showdown' : phase}`}
-        <div class="phase-content">
-          {#if view.result || (reviewing && view.showdown)}
-            {#if view.showdown}
-              <div class="desktop-only">
-                {@render showdownPanel(view.showdown)}
-              </div>
-              <div class="mobile-only showdown-summary">
-                <h3>Showdown</h3>
-                {#each players as player (player)}
-                  <p>
-                    <strong>{faction[player]}</strong>
-                    · {category(view.showdown.selected[player].category)}
-                    · +{view.showdown.selected[player].vp} VP
-                  </p>
-                {/each}
-                <p>
-                  {view.showdown.winner
-                    ? faction[view.showdown.winner] + ' win the showdown.'
-                    : 'The showdown is tied.'}
-                </p>
-                <button
-                  class="secondary"
-                  aria-haspopup="dialog"
-                  onclick={() => openPanel('showdown')}
-                  >View revealed cards</button
-                >
-              </div>
-            {/if}
-            {#if view.result}
-              <h3 class="result" role="status">
-                {view.result.winner === null
-                  ? 'Game ends in a draw'
-                  : view.result.winner === human
-                    ? 'You win!'
-                    : 'The bot wins'}
-              </h3>
-            {/if}
-            {#if view.result}
-              <button onclick={() => start(human)}>Play again</button>
-            {:else}
-              <button onclick={continueRound}>Continue</button>
-            {/if}
-          {:else if phase === 'discard'}
-            <h3>Your hand</h3>
-            <p class="desktop-only">Select cards to replace, or pass.</p>
-            <div class="piles">
-              <div>
-                <span bind:this={drawPile} class="pile-back" aria-hidden="true"
-                  >♦</span
-                >
-                Draw · {view.players[human].drawCount}
-              </div>
-              <div>
-                <span
-                  bind:this={discardPile}
-                  class="pile-discard"
-                  aria-hidden="true">♠</span
-                >
-                Discard · {view.players[human].discard.length}
-              </div>
-            </div>
-            {@render sortControls()}
-            <p id="hand-reorder-instructions" class="hand-hint">
-              <span class="pointer-hint"
-                >Drag cards to reorder, or use Alt + Left/Right on a focused
-                card.</span
-              >
-              <span class="touch-hint"
-                >Swipe sideways on a card to start moving it.</span
-              >
-            </p>
-            <PlayerHand
-              cards={orderedHand}
-              {selection}
-              {select}
-              {reorder}
-              hidden={hiddenCards}
-              {busy}
-            />
-            <button onclick={submit} disabled={!validSelection || busy}
-              >{selection.length
-                ? `Redraw ${selection.length}`
-                : 'Pass'}</button
-            >
-          {:else if phase === 'steal' && view.showdown}
-            <h3>Steal a card</h3>
-            <p class="deck-action-hint">Pick a card to steal, or pass.</p>
-            {@render cardRow(view.showdown.revealed[rival], true)}
-            <button onclick={submit} disabled={!validSelection || busy}
-              >{selection.length ? 'Steal selected card' : 'Pass'}</button
-            >
-          {:else if phase === 'trash'}
-            <h3>Trash a card</h3>
-            <p class="deck-action-hint">Permanently remove a card, or pass.</p>
-            {@render cardRow(orderedHand, true)}
-            {#if view.players[human].discard.length}
-              <div class="desktop-only">
-                <h4>Your discards</h4>
-                {@render cardRow(view.players[human].discard, true)}
-              </div>
-              {@const chosen = view.players[human].discard.find((card) =>
-                selection.includes(card.id),
-              )}
-              <button
-                class="mobile-only secondary trash-discards"
-                aria-haspopup="dialog"
-                onclick={() => openPanel('trash')}
-              >
-                {chosen
-                  ? `Discard: ${cardDisplay(chosen).label}`
-                  : `Choose from discards (${view.players[human].discard.length})`}
-              </button>
-            {/if}
-            <button onclick={submit} disabled={!validSelection || busy}
-              >{selection.length ? 'Trash selected card' : 'Pass'}</button
-            >
-          {/if}
+    <div class="play-area">
+      <section class="table" bind:this={table} aria-labelledby="round-title">
+        <div class="table-heading">
+          <h2 id="round-title">
+            Round {reviewing && view.showdown
+              ? view.showdown.round
+              : view.round}
+          </h2>
+          {#if !reviewing && phase === 'discard'}<span
+              >Redraw {discardNumber} of {view.config.discardTurns}</span
+            >{/if}
         </div>
-      {/key}
-    </section>
+
+        {#key `${view.round}:${reviewing ? 'showdown' : phase}`}
+          <div class="phase-content">
+            {#if view.result || (reviewing && view.showdown)}
+              {#if view.showdown}
+                <div class="desktop-only">
+                  {@render showdownPanel(view.showdown)}
+                </div>
+                <div class="mobile-only showdown-summary">
+                  <h3>Showdown</h3>
+                  {#each players as player (player)}
+                    <p>
+                      <strong>{faction[player]}</strong>
+                      · {category(view.showdown.selected[player].category)}
+                      · +{view.showdown.selected[player].vp} VP
+                    </p>
+                  {/each}
+                  <p>
+                    {view.showdown.winner
+                      ? faction[view.showdown.winner] + ' win the showdown.'
+                      : 'The showdown is tied.'}
+                  </p>
+                </div>
+              {/if}
+              {#if view.result}
+                <h3 class="result" role="status">
+                  {view.result.winner === null
+                    ? 'Game ends in a draw'
+                    : view.result.winner === human
+                      ? 'You win!'
+                      : 'The bot wins'}
+                </h3>
+              {/if}
+              <div class="showdown-actions">
+                {#if view.showdown}
+                  <button
+                    class="mobile-only secondary"
+                    aria-haspopup="dialog"
+                    onclick={() => openPanel('showdown')}
+                    >View revealed cards</button
+                  >
+                {/if}
+                {#if view.result}
+                  <button onclick={() => start(human)}>Play again</button>
+                {:else}
+                  <button onclick={continueRound}>Continue</button>
+                {/if}
+              </div>
+            {:else if phase === 'discard'}
+              <h3>Your hand</h3>
+              <p class="desktop-only">Select cards to replace, or pass.</p>
+              <div class="piles">
+                <div>
+                  <span
+                    bind:this={drawPile}
+                    class="pile-back"
+                    aria-hidden="true">♦</span
+                  >
+                  Draw · {view.players[human].drawCount}
+                </div>
+                <div>
+                  <span
+                    bind:this={discardPile}
+                    class="pile-discard"
+                    aria-hidden="true">♠</span
+                  >
+                  Discard · {view.players[human].discard.length}
+                </div>
+              </div>
+              {@render sortControls()}
+              <p id="hand-reorder-instructions" class="hand-hint">
+                <span class="pointer-hint"
+                  >Drag cards to reorder, or use Alt + Left/Right on a focused
+                  card.</span
+                >
+                <span class="touch-hint">Drag cards to reorder them.</span>
+              </p>
+              <PlayerHand
+                cards={orderedHand}
+                {selection}
+                {bestIds}
+                {select}
+                {reorder}
+                hidden={hiddenCards}
+                {busy}
+              />
+              <button onclick={submit} disabled={!validSelection || busy}
+                >{selection.length
+                  ? `Redraw ${selection.length}`
+                  : 'Pass'}</button
+              >
+            {:else if phase === 'steal' && view.showdown}
+              <h3>Steal a card</h3>
+              <p class="deck-action-hint">Pick a card to steal, or pass.</p>
+              {@render cardRow(view.showdown.revealed[rival], true)}
+              <button onclick={submit} disabled={!validSelection || busy}
+                >{selection.length ? 'Steal selected card' : 'Pass'}</button
+              >
+            {:else if phase === 'trash'}
+              <h3>Trash a card</h3>
+              <p class="deck-action-hint">
+                Permanently remove a card, or pass.
+              </p>
+              {@render cardRow(orderedHand, true)}
+              <div class="trash-actions">
+                {#if view.players[human].discard.length}
+                  <div class="desktop-only">
+                    <h4>Your discards</h4>
+                    {@render cardRow(view.players[human].discard, true)}
+                  </div>
+                  {@const chosen = view.players[human].discard.find((card) =>
+                    selection.includes(card.id),
+                  )}
+                  <button
+                    class="mobile-only secondary"
+                    aria-haspopup="dialog"
+                    onclick={() => openPanel('trash')}
+                  >
+                    {chosen
+                      ? `Discard: ${cardDisplay(chosen).label}`
+                      : `Choose from discards (${view.players[human].discard.length})`}
+                  </button>
+                {/if}
+                <button onclick={submit} disabled={!validSelection || busy}
+                  >{selection.length ? 'Trash selected card' : 'Pass'}</button
+                >
+              </div>
+            {/if}
+          </div>
+        {/key}
+      </section>
+
+      <section
+        class="mobile-only discard-preview"
+        aria-labelledby="discard-preview-title"
+      >
+        <h3 id="discard-preview-title">Public discards</h3>
+        {#each players as player (player)}
+          {@const discards = view.players[player].discard}
+          <div class="discard-line">
+            <strong>{faction[player]}</strong>
+            {#each discards as card, index (card.id)}
+              {@const face = cardDisplay(card)}
+              <span
+                class="discard-chip"
+                class:red-chip={face.red}
+                class:older-discard={index < discards.length - 7}
+                role="img"
+                aria-label={face.label}
+              >
+                <span aria-hidden="true">{face.rank}{face.suit}</span>
+              </span>
+            {:else}
+              <span class="no-discards">None</span>
+            {/each}
+            {#if discards.length > 7}
+              <span
+                class="discard-overflow"
+                aria-label={`${discards.length - 7} more in Discards`}
+                >+{discards.length - 7}</span
+              >
+            {/if}
+          </div>
+        {/each}
+      </section>
+    </div>
 
     <div class="desktop-only">
       {#if !reviewing && !view.result}
@@ -584,24 +654,17 @@
     role="group"
     aria-label="Sort hand"
   >
-    <button
-      class="secondary"
-      disabled={busy}
-      aria-pressed={handOrder === 'suit'}
-      onclick={() => {
-        handOrder = 'suit';
-        if (inDialog) dialog.close();
-      }}>Sort by suit</button
-    >
-    <button
-      class="secondary"
-      disabled={busy}
-      aria-pressed={handOrder === 'rank'}
-      onclick={() => {
-        handOrder = 'rank';
-        if (inDialog) dialog.close();
-      }}>Sort by rank</button
-    >
+    {#each sortOptions as option (option.value)}
+      <button
+        class="secondary"
+        disabled={busy}
+        aria-pressed={handOrder === option.value}
+        onclick={() => {
+          handOrder = option.value;
+          if (inDialog) dialog.close();
+        }}>{option.label}</button
+      >
+    {/each}
   </div>
 {/snippet}
 
@@ -683,9 +746,10 @@
     --card-width: 100%;
   }
 
-  @media (max-width: 36rem) {
+  @media (max-width: 36rem), (max-height: 32rem) and (pointer: coarse) {
     :global(.card-flight-front) {
-      --card-suit-size: 1.65rem;
+      --card-rank-size: 0.8rem;
+      --card-suit-size: 1rem;
     }
   }
 
@@ -1202,8 +1266,68 @@
       line-height: 1.15;
     }
 
+    :global(html) {
+      overscroll-behavior: none;
+    }
+
     .table {
       padding: 0.5rem 0.65rem;
+      touch-action: none;
+    }
+
+    .full-hand {
+      --card-width: 100%;
+      --card-rank-size: 0.8rem;
+      --card-suit-size: 1rem;
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 4.35rem));
+      gap: clamp(0.2rem, 1vw, 0.38rem);
+    }
+
+    .discard-preview {
+      margin-top: 0.35rem;
+      padding: 0.3rem 0.5rem;
+      border: 1px solid #d6c7b4;
+      border-radius: 0.5rem;
+      background: #fff9eb;
+    }
+
+    .discard-preview h3 {
+      margin-bottom: 0.2rem;
+      font-size: 0.95rem;
+    }
+
+    .discard-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.15rem;
+      min-height: 1.2rem;
+      font-size: 0.75rem;
+    }
+
+    .discard-line strong {
+      width: 3.2rem;
+    }
+
+    .discard-chip {
+      padding-inline: 0.12rem;
+      border: 1px solid #d6c7b4;
+      border-radius: 0.2rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .discard-overflow {
+      display: none;
+    }
+
+    .red-chip {
+      color: #922a38;
+    }
+
+    .no-discards {
+      color: #62554b;
     }
 
     .table-heading {
@@ -1240,9 +1364,16 @@
       margin: 0.25rem 0;
     }
 
-    .showdown-summary button,
-    .trash-discards {
-      margin-bottom: 0.25rem;
+    .showdown-actions,
+    .trash-actions {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .showdown-actions button,
+    .trash-actions button {
+      flex: 1;
+      padding-inline: 0.35rem;
     }
 
     .dialog-heading button {
@@ -1255,11 +1386,20 @@
       width: 100%;
     }
 
-    .actions,
-    .hand-tools {
+    .actions {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 0.55rem;
+    }
+
+    .hand-tools {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.35rem;
+    }
+
+    .hand-tools button {
+      padding-inline: 0.25rem;
     }
 
     button,
@@ -1284,14 +1424,6 @@
       width: 100%;
     }
 
-    .full-hand {
-      --card-width: 100%;
-      --card-suit-size: 1.65rem;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 3.6rem));
-      gap: 0.55rem;
-    }
-
     summary {
       align-content: center;
       min-height: 44px;
@@ -1300,25 +1432,21 @@
   @media (max-width: 36rem) and (max-height: 32rem),
     (max-height: 32rem) and (pointer: coarse) {
     .inline-sort,
-    .deck-action-hint {
+    .deck-action-hint,
+    .older-discard {
       display: none;
     }
 
     .compact-sort {
       display: block;
     }
+
+    .discard-overflow {
+      display: inline;
+    }
   }
 
   @media (max-width: 36rem) and (max-height: 32rem) {
-    :global(.card-flight-front) {
-      --card-suit-size: 1.15rem;
-    }
-
-    .full-hand {
-      grid-template-columns: repeat(4, minmax(0, 3rem));
-      --card-suit-size: 1.15rem;
-    }
-
     .result {
       margin-bottom: 0.4rem;
     }
@@ -1352,15 +1480,12 @@
       margin: 0;
     }
 
-    .table {
+    .play-area {
       grid-area: table;
-      margin: 0;
     }
 
-    .full-hand {
-      display: flex;
-      --card-width: 2.75rem;
-      --card-suit-size: 1.15rem;
+    .table {
+      margin: 0;
     }
   }
 </style>
