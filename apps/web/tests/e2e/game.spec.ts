@@ -82,3 +82,103 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
     page.getByRole('heading', { name: 'Choose your faction' }),
   ).toBeVisible();
 });
+
+test('sorts and rearranges a hand without losing selections or custom order', async ({
+  page,
+}) => {
+  await page.goto('./?seed=2');
+  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  const hand = page.getByRole('group', { name: 'Your cards' });
+  const cards = hand.getByRole('button');
+  const ids = () =>
+    cards.evaluateAll((buttons) =>
+      buttons.map((button) => (button as HTMLButtonElement).dataset.handCard!),
+    );
+  const suits = ['clubs', 'diamonds', 'hearts', 'spades'];
+  const suit = (id: string) => suits.indexOf(id.split('-')[0]!);
+  const rank = (id: string) => Number(id.split('-')[1]);
+  const dealt = await ids();
+  const chosen = cards.first();
+  const chosenName = (await chosen.getAttribute('aria-label'))!;
+  await chosen.click();
+  await page.getByRole('button', { name: 'Sort by suit' }).click();
+  expect(await ids()).toEqual(
+    [...dealt].sort((a, b) => suit(a) - suit(b) || rank(b) - rank(a)),
+  );
+  await expect(
+    hand.getByRole('button', { name: chosenName, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Sort by rank' }).click();
+  const ranked = [...dealt].sort(
+    (a, b) => rank(b) - rank(a) || suit(a) - suit(b),
+  );
+  expect(await ids()).toEqual(ranked);
+  const first = (await cards.first().boundingBox())!;
+  const last = (await cards.last().boundingBox())!;
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(last.x + last.width / 2, last.y + last.height / 2, {
+    steps: 12,
+  });
+  await page.mouse.up();
+  const dragged = [...ranked.slice(1), ranked[0]!];
+  expect(await ids()).toEqual(dragged);
+  await expect(
+    hand.getByRole('button', { name: chosenName, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(hand.getByRole('button', { pressed: true })).toHaveCount(1);
+
+  await cards.last().focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  const custom = [...dragged.slice(0, -2), dragged.at(-1)!, dragged.at(-2)!];
+  expect(await ids()).toEqual(custom);
+  const removed = (await hand
+    .getByRole('button', { pressed: true })
+    .getAttribute('data-hand-card'))!;
+  await page.getByRole('button', { name: 'Redraw 1' }).click();
+  expect((await ids()).slice(0, -1)).toEqual(
+    custom.filter((id) => id !== removed),
+  );
+  await expect(hand.getByRole('button', { pressed: true })).toHaveCount(0);
+});
+
+test('supports touch dragging on a small screen', async ({ browser }) => {
+  const page = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await page.goto('./?seed=2');
+  await page.getByRole('button', { name: 'Play as Knaves' }).tap();
+  const cards = page
+    .getByRole('group', { name: 'Your cards' })
+    .getByRole('button');
+  const firstId = await cards.first().getAttribute('data-hand-card');
+  const secondId = await cards.nth(1).getAttribute('data-hand-card');
+  const first = (await cards.first().boundingBox())!;
+  const second = (await cards.nth(1).boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: first.x + first.width / 2, y: first.y + first.height / 2 },
+    ],
+  });
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: second.x + second.width / 2, y: second.y + second.height / 2 },
+    ],
+  });
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await expect(cards.first()).toHaveAttribute('data-hand-card', secondId!);
+  await expect(cards.nth(1)).toHaveAttribute('data-hand-card', firstId!);
+  await expect(
+    page.getByRole('button', { name: 'Pass', exact: true }),
+  ).toBeVisible();
+  await page.close();
+});

@@ -5,6 +5,7 @@
     createGame,
     getPlayerView,
     players,
+    suits,
   } from '@nobles-and-knaves/engine';
   import type {
     Card,
@@ -14,6 +15,7 @@
     Player,
   } from '@nobles-and-knaves/engine';
   import CardFace from '$lib/CardFace.svelte';
+  import PlayerHand from '$lib/PlayerHand.svelte';
   import { cardDisplay, faction } from '$lib/cards.js';
 
   let game = $state.raw<GameState | null>(null);
@@ -21,7 +23,40 @@
   let seed = $state(0);
   let selection = $state<CardId[]>([]);
   let reviewing = $state(false);
+  let handOrder = $state<'dealt' | 'suit' | 'rank' | 'custom'>('dealt');
+  let customOrder = $state<CardId[]>([]);
   let view = $derived(game && getPlayerView(game, human));
+  let orderedHand = $derived.by(() => {
+    const hand = view?.hand ?? [];
+    const bySuit = (a: Card, b: Card) =>
+      suits.indexOf(a.suit) - suits.indexOf(b.suit);
+    const byRank = (a: Card, b: Card) => b.rank - a.rank;
+    if (handOrder === 'suit')
+      return [...hand].sort((a, b) => bySuit(a, b) || byRank(a, b));
+    if (handOrder === 'rank')
+      return [...hand].sort((a, b) => byRank(a, b) || bySuit(a, b));
+    if (handOrder === 'custom') {
+      const positions = new Map(customOrder.map((id, index) => [id, index]));
+      return [...hand].sort(
+        (a, b) =>
+          (positions.get(a.id) ?? customOrder.length) -
+          (positions.get(b.id) ?? customOrder.length),
+      );
+    }
+    return hand;
+  });
+
+  function reorder(source: CardId, target: CardId) {
+    const ids = orderedHand.map((card) => card.id);
+    const from = ids.indexOf(source);
+    const to = ids.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(from, 1);
+    ids.splice(to, 0, source);
+    customOrder = ids;
+    handOrder = 'custom';
+  }
+
   let rival: Player = $derived(human === 'nobles' ? 'knaves' : 'nobles');
   let phase = $derived(view?.turn.phase);
   let eligible = $derived(
@@ -67,6 +102,7 @@
     seed = chosenSeed();
     selection = [];
     reviewing = false;
+    customOrder = [];
     game = createGame({}, seed);
     advanceBot();
   }
@@ -74,7 +110,12 @@
   function apply(action: GameAction) {
     if (!game) return;
     const previousShowdown = game.showdown;
+    const previousRound = game.round;
     game = applyAction(game, action);
+    if (handOrder === 'custom') {
+      customOrder =
+        game.round === previousRound ? orderedHand.map((card) => card.id) : [];
+    }
     selection = [];
     reviewing = game.showdown !== previousShowdown;
   }
@@ -242,7 +283,26 @@
             human
           ].drawCount} cards left.
         </p>
-        {@render cardRow(view.hand, true)}
+        <div class="hand-tools" role="group" aria-label="Sort hand">
+          <button
+            class="secondary"
+            aria-pressed={handOrder === 'suit'}
+            onclick={() => {
+              handOrder = 'suit';
+            }}>Sort by suit</button
+          >
+          <button
+            class="secondary"
+            aria-pressed={handOrder === 'rank'}
+            onclick={() => {
+              handOrder = 'rank';
+            }}>Sort by rank</button
+          >
+        </div>
+        <p id="hand-reorder-instructions" class="hand-hint">
+          Drag cards to reorder, or use Alt + Left/Right on a focused card.
+        </p>
+        <PlayerHand cards={orderedHand} {selection} {select} {reorder} />
         <button onclick={submit} disabled={!validSelection}
           >{selection.length ? `Redraw ${selection.length}` : 'Pass'}</button
         >
@@ -256,7 +316,7 @@
       {:else if phase === 'trash'}
         <h3>Trash a card</h3>
         <p>Remove one card from your hand or discards permanently, or pass.</p>
-        {@render cardRow(view.hand, true)}
+        {@render cardRow(orderedHand, true)}
         {#if view.players[human].discard.length}
           <h4>Your discards</h4>
           {@render cardRow(view.players[human].discard, true)}
@@ -513,6 +573,22 @@
     gap: 0.38rem;
     margin: 0.5rem 0 0.8rem;
   }
+  .hand-tools {
+    display: flex;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+  }
+
+  .hand-tools button {
+    font-size: 0.82rem;
+    min-height: 2.2rem;
+  }
+
+  .hand-hint {
+    color: #f0e2c8;
+    font-size: 0.82rem;
+  }
+
   .card-button {
     padding: 0;
     border: 0;
