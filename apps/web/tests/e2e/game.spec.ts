@@ -61,11 +61,25 @@ test('plays a complete seeded match with redraw, steal, trash, and restart', asy
 });
 
 test('starts a Knaves match on a narrow screen', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./?seed=2');
+  const rules = page.getByRole('button', { name: 'How to play' });
+  await rules.click();
+  const guide = page.getByRole('dialog', { name: 'How to play' });
   await expect(
-    page.getByRole('table', { name: 'Showdown hands' }),
+    guide.getByRole('table', { name: 'Showdown hands' }),
   ).toBeVisible();
+  const sections = guide.getByRole('region');
+  await expect(sections.first()).toHaveAccessibleName('Showdown hands');
+  await expect(sections.last()).toHaveAccessibleName('How a round works');
+  const scrolled = await guide.locator('.dialog-body').evaluate((body) => {
+    body.scrollTop = body.scrollHeight;
+    return body.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+  await expect(guide.getByRole('button', { name: 'Close' })).toBeInViewport();
+  await guide.getByRole('button', { name: 'Close' }).click();
+  await expect(rules).toBeFocused();
   const landingOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth,
   );
@@ -104,6 +118,100 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Choose your faction' }),
   ).toBeVisible();
+});
+
+test('keeps the mobile match on one screen and opens reference dialogs', async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 480 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: 'reduce',
+  });
+  await page.goto('./?seed=2');
+  await page.getByRole('button', { name: 'Play as Nobles' }).tap();
+  await page.getByRole('button', { name: 'Sort', exact: true }).tap();
+  const sort = page.getByRole('dialog', { name: 'Sort hand' });
+  await sort.getByRole('button', { name: 'Sort by suit' }).tap();
+  await expect(sort).toBeHidden();
+  await page.reload();
+  await page.getByRole('button', { name: 'Play as Nobles' }).tap();
+  const history = page.getByRole('button', { name: 'History' });
+  await history.tap();
+  await expect(
+    page.getByRole('dialog', { name: 'Round history' }),
+  ).toContainText('No showdowns yet.');
+  await page.getByRole('button', { name: 'Close' }).tap();
+  await page.getByRole('button', { name: 'Discards', exact: true }).tap();
+  await expect(
+    page.getByRole('dialog', { name: 'Public discards' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).tap();
+
+  const table = page.getByRole('region', { name: /^Round / });
+  const cards = table.getByRole('button', {
+    name: / of (clubs|diamonds|hearts|spades)$/,
+  });
+  await cards.first().tap();
+  await table.getByRole('button', { name: 'Redraw 1' }).tap();
+  let sawShowdown = false;
+  let choseDiscard = false;
+  for (let action = 0; action < 30; action++) {
+    const dimensions = await page.evaluate(() => ({
+      height: document.documentElement.scrollHeight,
+      viewport: innerHeight,
+      top: scrollY,
+    }));
+    expect(dimensions.height).toBeLessThanOrEqual(dimensions.viewport);
+    expect(dimensions.top).toBe(0);
+    if (choseDiscard || (await table.getByRole('status').isVisible())) break;
+    if (await table.getByRole('heading', { name: 'Showdown' }).isVisible()) {
+      if (!sawShowdown) {
+        await table.getByRole('button', { name: 'View revealed cards' }).tap();
+        const reveal = page.getByRole('dialog', { name: 'Showdown cards' });
+        await expect(reveal.getByRole('img')).toHaveCount(14);
+        await reveal.getByRole('button', { name: 'Close' }).tap();
+        sawShowdown = true;
+      }
+      await table.getByRole('button', { name: 'Continue' }).tap();
+    } else if (
+      await table.getByRole('heading', { name: 'Steal a card' }).isVisible()
+    ) {
+      await cards.first().tap();
+      await table.getByRole('button', { name: 'Steal selected card' }).tap();
+    } else if (
+      await table.getByRole('heading', { name: 'Trash a card' }).isVisible()
+    ) {
+      const discardTrigger = table.getByRole('button', {
+        name: /Choose from discards/,
+      });
+      if (await discardTrigger.isVisible()) {
+        await discardTrigger.tap();
+        const picker = page.getByRole('dialog', {
+          name: 'Choose a discard to trash',
+        });
+        await picker
+          .getByRole('button', { name: / of (clubs|diamonds|hearts|spades)$/ })
+          .first()
+          .tap();
+        await expect(picker).toBeHidden();
+        choseDiscard = true;
+      } else {
+        await cards.first().tap();
+      }
+      await table.getByRole('button', { name: 'Trash selected card' }).tap();
+    } else {
+      await table.getByRole('button', { name: 'Pass', exact: true }).tap();
+    }
+  }
+  expect(sawShowdown).toBe(true);
+  expect(choseDiscard).toBe(true);
+  await history.tap();
+  await expect(
+    page.getByRole('dialog', { name: 'Round history' }),
+  ).toContainText(/Round 1/);
+  await page.close();
 });
 
 test('sorts and rearranges a hand without losing selections or custom order', async ({

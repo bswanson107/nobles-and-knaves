@@ -2,7 +2,11 @@
   import { handPoints, showdownOrder } from '@nobles-and-knaves/engine';
   import type { HandCategory } from '@nobles-and-knaves/engine';
 
-  let { expanded }: { expanded: boolean } = $props();
+  let {
+    expanded = false,
+    inModal = false,
+  }: { expanded?: boolean; inModal?: boolean } = $props();
+  const id = $props.id();
 
   const patterns: Record<HandCategory, [name: string, description: string]> = {
     'straight-flush': [
@@ -20,71 +24,89 @@
   };
 </script>
 
-<details open={expanded}>
-  <summary><h2>How to play</h2></summary>
+{#snippet objective()}
   <p class="goal">
     <strong>First to 3 victory points (VP) wins.</strong>
     Win showdowns to steal cards, then use matching ranks to score points.
   </p>
+{/snippet}
 
-  <div class="guide">
-    <section aria-labelledby="round-guide">
-      <h3 id="round-guide">How a round works</h3>
-      <ol class="steps">
-        <li>
-          <strong>Draw and swap.</strong> You each draw seven cards from your own
-          deck. On each of your two turns, select cards to replace and click Redraw,
-          or Pass to keep them all.
-        </li>
-        <li>
-          <strong>Reveal and score.</strong> At showdown, both players reveal their
-          cards. The game automatically picks the five-card hand worth the most points.
-          If several hands earn the same points, it picks the strongest of those hands.
-          Both players earn their hand’s points.
-        </li>
-        <li>
-          <strong>Change your deck.</strong> If the game continues, the showdown winner
-          may steal one of the loser’s revealed cards. The loser may then permanently
-          remove one card from their hand or discards. Each deck must keep at least
-          seven cards. Shuffle your updated deck for the next round.
-        </li>
-      </ol>
-      <p class="example">
-        <strong>Example.</strong> A flush beats a full house at showdown. The flush
-        earns 0 VP and the full house still earns 2 VP.
-      </p>
-      <p>
-        If both players reach 3 VP in the same round, the stronger showdown hand
-        wins the game. If their hands tie, the game is a draw.
-      </p>
-    </section>
+{#snippet roundRules()}
+  <section aria-labelledby={id + '-round'}>
+    <h3 id={id + '-round'}>How a round works</h3>
+    <ol class="steps">
+      <li>
+        <strong>Draw and swap.</strong> You each draw seven cards from your own deck.
+        On each of your two turns, select cards to replace and click Redraw, or Pass
+        to keep them all.
+      </li>
+      <li>
+        <strong>Reveal and score.</strong> At showdown, both players reveal their
+        cards. The game automatically picks the five-card hand worth the most points.
+        If several hands earn the same points, it picks the strongest of those hands.
+        Both players earn their hand’s points.
+      </li>
+      <li>
+        <strong>Change your deck.</strong> If the game continues, the showdown winner
+        may steal one of the loser’s revealed cards. The loser may then permanently
+        remove one card from their hand or discards. Each deck must keep at least
+        seven cards. Shuffle your updated deck for the next round.
+      </li>
+    </ol>
+    <p class="example">
+      <strong>Example.</strong> A flush beats a full house at showdown. The flush
+      earns 0 VP and the full house still earns 2 VP.
+    </p>
+    <p>
+      If both players reach 3 VP in the same round, the stronger showdown hand
+      wins the game. If their hands tie, the game is a draw.
+    </p>
+  </section>
+{/snippet}
 
-    <section aria-labelledby="hand-guide">
-      <h3 id="hand-guide">Showdown hands</h3>
-      <table aria-labelledby="hand-guide">
-        <caption>Strongest at the top, weakest at the bottom</caption>
-        <thead>
-          <tr><th scope="col">Hand</th><th scope="col">Points</th></tr>
-        </thead>
-        <tbody>
-          {#each showdownOrder as category (category)}
-            <tr class:scoring={handPoints[category] > 0}>
-              <th scope="row">
-                {patterns[category][0]}
-                <small>{patterns[category][1]}</small>
-              </th>
-              <td>{handPoints[category]} VP</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      <p class="hand-note">
-        Straights can wrap past ace, as in Q–K–A–2–3. A flush needs one suit.
-        Suits have equal strength.
-      </p>
-    </section>
+{#snippet rankings()}
+  <section aria-labelledby={id + '-hands'}>
+    <h3 id={id + '-hands'}>Showdown hands</h3>
+    <table aria-labelledby={id + '-hands'}>
+      <caption>Strongest at the top, weakest at the bottom</caption>
+      <thead>
+        <tr><th scope="col">Hand</th><th scope="col">Points</th></tr>
+      </thead>
+      <tbody>
+        {#each showdownOrder as category (category)}
+          <tr class:scoring={handPoints[category] > 0}>
+            <th scope="row">
+              {patterns[category][0]}
+              <small>{patterns[category][1]}</small>
+            </th>
+            <td>{handPoints[category]} VP</td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+    <p class="hand-note">
+      Straights can wrap past ace, as in Q–K–A–2–3. A flush needs one suit.
+      Suits have equal strength.
+    </p>
+  </section>
+{/snippet}
+
+{#if inModal}
+  <div class="modal-guide">
+    {@render rankings()}
+    {@render objective()}
+    {@render roundRules()}
   </div>
-</details>
+{:else}
+  <details open={expanded}>
+    <summary><h2>How to play</h2></summary>
+    {@render objective()}
+    <div class="guide">
+      {@render roundRules()}
+      {@render rankings()}
+    </div>
+  </details>
+{/if}
 
 <style>
   details {
@@ -126,6 +148,14 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
     gap: clamp(1.25rem, 4vw, 2.5rem);
     line-height: 1.48;
+  }
+
+  .modal-guide {
+    line-height: 1.48;
+  }
+
+  .modal-guide .goal {
+    margin-top: 1.25rem;
   }
 
   .steps {

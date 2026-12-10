@@ -35,6 +35,25 @@
   let handOrder = $state<'dealt' | 'suit' | 'rank' | 'custom'>('dealt');
   let customOrder = $state<CardId[]>([]);
   let view = $derived(game && getPlayerView(game, human));
+  const panelTitles = {
+    rules: 'How to play',
+    history: 'Round history',
+    discards: 'Public discards',
+    showdown: 'Showdown cards',
+    trash: 'Choose a discard to trash',
+    sort: 'Sort hand',
+  };
+  let panel = $state<keyof typeof panelTitles>('rules');
+  let dialog: InstanceType<typeof globalThis.HTMLDialogElement>;
+  let panelBody: InstanceType<typeof globalThis.HTMLDivElement>;
+
+  async function openPanel(next: keyof typeof panelTitles) {
+    panel = next;
+    await tick();
+    dialog.showModal();
+    panelBody.scrollTop = 0;
+  }
+
   let orderedHand = $derived.by(() => {
     const hand = stagedHand ?? view?.hand ?? [];
     const bySuit = (a: Card, b: Card) =>
@@ -265,6 +284,7 @@
   cards: readonly Card[],
   interactive = false,
   selected: readonly CardId[] = [],
+  closeOnSelect = false,
 )}
   <div
     class="cards"
@@ -276,7 +296,10 @@
           class="card-button"
           aria-label={cardDisplay(card).label}
           aria-pressed={selection.includes(card.id)}
-          onclick={() => select(card)}
+          onclick={() => {
+            select(card);
+            if (closeOnSelect) dialog.close();
+          }}
         >
           <CardFace {card} />
         </button>
@@ -289,7 +312,7 @@
   </div>
 {/snippet}
 
-<main>
+<main class:playing={!!view}>
   <header class="masthead">
     <div>
       <h1>Nobles &amp; Knaves</h1>
@@ -309,8 +332,8 @@
       <div>
         <h2 id="choose">Choose your faction</h2>
         <p>
-          Play against the computer. Nobles start with hearts and diamonds.
-          Knaves start with clubs and spades.
+          Reach 3 victory points to beat the computer. Nobles start with hearts
+          and diamonds. Knaves start with clubs and spades.
         </p>
         <div class="actions">
           <button onclick={() => start('nobles')}
@@ -339,6 +362,32 @@
       <p>First to {view.config.targetVp} VP</p>
     </section>
 
+    <nav class="mobile-only game-nav" aria-label="Game reference">
+      <button
+        class="secondary"
+        aria-haspopup="dialog"
+        onclick={() => openPanel('rules')}>Rules</button
+      >
+      <button
+        class="secondary"
+        aria-haspopup="dialog"
+        onclick={() => openPanel('history')}>History</button
+      >
+      <button
+        class="secondary"
+        aria-haspopup="dialog"
+        onclick={() => openPanel('discards')}>Discards</button
+      >
+      {#if !reviewing && phase === 'discard'}
+        <button
+          class="secondary compact-sort"
+          aria-haspopup="dialog"
+          disabled={busy}
+          onclick={() => openPanel('sort')}>Sort</button
+        >
+      {/if}
+    </nav>
+
     <section class="table" bind:this={table} aria-labelledby="round-title">
       <div class="table-heading">
         <h2 id="round-title">
@@ -353,7 +402,30 @@
         <div class="phase-content">
           {#if view.result || (reviewing && view.showdown)}
             {#if view.showdown}
-              {@render showdownPanel(view.showdown)}
+              <div class="desktop-only">
+                {@render showdownPanel(view.showdown)}
+              </div>
+              <div class="mobile-only showdown-summary">
+                <h3>Showdown</h3>
+                {#each players as player (player)}
+                  <p>
+                    <strong>{faction[player]}</strong>
+                    · {category(view.showdown.selected[player].category)}
+                    · +{view.showdown.selected[player].vp} VP
+                  </p>
+                {/each}
+                <p>
+                  {view.showdown.winner
+                    ? faction[view.showdown.winner] + ' win the showdown.'
+                    : 'The showdown is tied.'}
+                </p>
+                <button
+                  class="secondary"
+                  aria-haspopup="dialog"
+                  onclick={() => openPanel('showdown')}
+                  >View revealed cards</button
+                >
+              </div>
             {/if}
             {#if view.result}
               <h3 class="result" role="status">
@@ -371,7 +443,7 @@
             {/if}
           {:else if phase === 'discard'}
             <h3>Your hand</h3>
-            <p>Select cards to replace, or pass.</p>
+            <p class="desktop-only">Select cards to replace, or pass.</p>
             <div class="piles">
               <div>
                 <span bind:this={drawPile} class="pile-back" aria-hidden="true"
@@ -388,24 +460,7 @@
                 Discard · {view.players[human].discard.length}
               </div>
             </div>
-            <div class="hand-tools" role="group" aria-label="Sort hand">
-              <button
-                class="secondary"
-                disabled={busy}
-                aria-pressed={handOrder === 'suit'}
-                onclick={() => {
-                  handOrder = 'suit';
-                }}>Sort by suit</button
-              >
-              <button
-                class="secondary"
-                disabled={busy}
-                aria-pressed={handOrder === 'rank'}
-                onclick={() => {
-                  handOrder = 'rank';
-                }}>Sort by rank</button
-              >
-            </div>
+            {@render sortControls()}
             <p id="hand-reorder-instructions" class="hand-hint">
               <span class="pointer-hint"
                 >Drag cards to reorder, or use Alt + Left/Right on a focused
@@ -430,20 +485,32 @@
             >
           {:else if phase === 'steal' && view.showdown}
             <h3>Steal a card</h3>
-            <p>Choose any of the bot’s seven revealed cards, or pass.</p>
+            <p class="deck-action-hint">Pick a card to steal, or pass.</p>
             {@render cardRow(view.showdown.revealed[rival], true)}
             <button onclick={submit} disabled={!validSelection || busy}
               >{selection.length ? 'Steal selected card' : 'Pass'}</button
             >
           {:else if phase === 'trash'}
             <h3>Trash a card</h3>
-            <p>
-              Remove one card from your hand or discards permanently, or pass.
-            </p>
+            <p class="deck-action-hint">Permanently remove a card, or pass.</p>
             {@render cardRow(orderedHand, true)}
             {#if view.players[human].discard.length}
-              <h4>Your discards</h4>
-              {@render cardRow(view.players[human].discard, true)}
+              <div class="desktop-only">
+                <h4>Your discards</h4>
+                {@render cardRow(view.players[human].discard, true)}
+              </div>
+              {@const chosen = view.players[human].discard.find((card) =>
+                selection.includes(card.id),
+              )}
+              <button
+                class="mobile-only secondary trash-discards"
+                aria-haspopup="dialog"
+                onclick={() => openPanel('trash')}
+              >
+                {chosen
+                  ? `Discard: ${cardDisplay(chosen).label}`
+                  : `Choose from discards (${view.players[human].discard.length})`}
+              </button>
             {/if}
             <button onclick={submit} disabled={!validSelection || busy}
               >{selection.length ? 'Trash selected card' : 'Pass'}</button
@@ -453,46 +520,122 @@
       {/key}
     </section>
 
-    {#if !reviewing && !view.result}
-      <section class="public" aria-labelledby="discards-title">
-        <h3 id="discards-title">Public discards</h3>
-        {#each players as player (player)}
-          <div>
-            <h4>{faction[player]}</h4>
-            {#if view.players[player].discard.length}
-              {@render cardRow(view.players[player].discard)}
-            {:else}<p>None</p>{/if}
-          </div>
-        {/each}
-      </section>
-    {/if}
-
-    <details class="history">
-      <summary>Round history</summary>
-      <ol>
-        {#each view.history as event (event)}
-          {#if event.type === 'showdown'}
-            <li>
-              Round {event.showdown.round}: {event.showdown.winner
-                ? faction[event.showdown.winner] + ' won the showdown'
-                : 'showdown tied'}. Nobles {event.scores.nobles} VP · Knaves {event
-                .scores.knaves} VP.
-            </li>
-          {:else if (event.type === 'steal' || event.type === 'trash') && event.card}
-            <li>
-              {`${faction[event.player]} ${event.type === 'steal' ? 'stole' : 'trashed'} ${cardDisplay(event.card).label}.`}
-            </li>
-          {/if}
-        {/each}
-      </ol>
-      <p>Game seed: {seed}</p>
-    </details>
+    <div class="desktop-only">
+      {#if !reviewing && !view.result}
+        <section class="public" aria-labelledby="discards-title">
+          <h3 id="discards-title">Public discards</h3>
+          {@render publicDiscards(view)}
+        </section>
+      {/if}
+      <details class="history">
+        <summary>Round history</summary>
+        {@render roundHistory(view)}
+      </details>
+    </div>
   {/if}
 
-  {#key !view}
-    <HowToPlay expanded={!view} />
-  {/key}
+  {#if !view}
+    <nav class="mobile-only game-nav" aria-label="Game reference">
+      <button
+        class="secondary"
+        aria-haspopup="dialog"
+        onclick={() => openPanel('rules')}>How to play</button
+      >
+    </nav>
+  {/if}
+
+  <div class="desktop-only">
+    {#key !view}
+      <HowToPlay expanded={!view} />
+    {/key}
+  </div>
 </main>
+
+<dialog bind:this={dialog} aria-labelledby="panel-title">
+  <header class="dialog-heading">
+    <h2 id="panel-title">{panelTitles[panel]}</h2>
+    <form method="dialog">
+      <button class="secondary">Close</button>
+    </form>
+  </header>
+  <div class="dialog-body" bind:this={panelBody}>
+    {#if panel === 'rules'}
+      <HowToPlay inModal />
+    {:else if view}
+      {#if panel === 'history'}
+        {@render roundHistory(view)}
+      {:else if panel === 'discards'}
+        {@render publicDiscards(view)}
+      {:else if panel === 'showdown' && view.showdown}
+        {@render showdownPanel(view.showdown)}
+      {:else if panel === 'sort'}
+        {@render sortControls(true)}
+      {:else if panel === 'trash'}
+        {@render cardRow(view.players[human].discard, true, [], true)}
+      {/if}
+    {/if}
+  </div>
+</dialog>
+
+{#snippet sortControls(inDialog = false)}
+  <div
+    class="hand-tools"
+    class:inline-sort={!inDialog}
+    role="group"
+    aria-label="Sort hand"
+  >
+    <button
+      class="secondary"
+      disabled={busy}
+      aria-pressed={handOrder === 'suit'}
+      onclick={() => {
+        handOrder = 'suit';
+        if (inDialog) dialog.close();
+      }}>Sort by suit</button
+    >
+    <button
+      class="secondary"
+      disabled={busy}
+      aria-pressed={handOrder === 'rank'}
+      onclick={() => {
+        handOrder = 'rank';
+        if (inDialog) dialog.close();
+      }}>Sort by rank</button
+    >
+  </div>
+{/snippet}
+
+{#snippet publicDiscards(current: NonNullable<typeof view>)}
+  {#each players as player (player)}
+    <div>
+      <h4>{faction[player]}</h4>
+      {#if current.players[player].discard.length}
+        {@render cardRow(current.players[player].discard)}
+      {:else}<p>None</p>{/if}
+    </div>
+  {/each}
+{/snippet}
+
+{#snippet roundHistory(current: NonNullable<typeof view>)}
+  <ol class="history-list">
+    {#each current.history as event (event)}
+      {#if event.type === 'showdown'}
+        <li>
+          Round {event.showdown.round}: {event.showdown.winner
+            ? faction[event.showdown.winner] + ' won the showdown'
+            : 'showdown tied'}. Nobles {event.scores.nobles} VP · Knaves {event
+            .scores.knaves} VP.
+        </li>
+      {:else if (event.type === 'steal' || event.type === 'trash') && event.card}
+        <li>
+          {`${faction[event.player]} ${event.type === 'steal' ? 'stole' : 'trashed'} ${cardDisplay(event.card).label}.`}
+        </li>
+      {/if}
+    {/each}
+  </ol>
+  <p class="empty-history">No showdowns yet.</p>
+  <p>Game seed: {seed}</p>
+{/snippet}
 
 {#snippet showdownPanel(
   showdown: NonNullable<NonNullable<typeof view>['showdown']>,
@@ -896,7 +1039,8 @@
     cursor: pointer;
     font-weight: 650;
   }
-  .history ol:empty {
+  .history-list:empty,
+  .history-list:not(:empty) + .empty-history {
     display: none;
   }
   .result {
@@ -927,16 +1071,186 @@
     }
   }
 
-  @media (max-width: 36rem) {
-    .masthead {
-      flex-wrap: wrap;
-      gap: 0.5rem;
+  .mobile-only,
+  .compact-sort {
+    display: none;
+  }
+
+  dialog {
+    box-sizing: border-box;
+    width: min(calc(100% - 1rem), 34rem);
+    max-height: calc(100dvh - 1rem);
+    max-height: calc(
+      100dvh - max(0.5rem, env(safe-area-inset-top)) -
+        max(0.5rem, env(safe-area-inset-bottom))
+    );
+    padding: 0;
+    border: 1px solid #d6c7b4;
+    border-radius: 0.75rem;
+    background: #fff9eb;
+    color: #262321;
+    overflow: hidden;
+  }
+
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  dialog::backdrop {
+    background: #0b1814bb;
+  }
+
+  .dialog-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid #d6c7b4;
+  }
+
+  .dialog-heading h2 {
+    font-size: 1.35rem;
+  }
+
+  .dialog-body {
+    min-height: 0;
+    padding: 0.85rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .dialog-body .showdown-hand {
+    background: #182e28;
+    color: #fff9eb;
+    animation: none;
+  }
+
+  .dialog-body .showdown-title {
+    display: none;
+  }
+
+  .dialog-body .showdown-verdict {
+    animation: none;
+  }
+
+  @media (max-width: 36rem), (max-height: 32rem) and (pointer: coarse) {
+    .desktop-only {
+      display: none;
+    }
+
+    .mobile-only {
+      display: block;
+    }
+
+    main {
+      padding: max(0.4rem, env(safe-area-inset-top))
+        max(0.55rem, env(safe-area-inset-right))
+        max(0.4rem, env(safe-area-inset-bottom))
+        max(0.55rem, env(safe-area-inset-left));
+    }
+
+    .masthead p {
+      margin: 0.25rem 0;
+    }
+
+    .intro {
+      padding: 0.9rem;
+      margin-top: 0.5rem;
     }
 
     .emblem {
       display: none;
     }
 
+    .masthead h1 {
+      font-size: clamp(1.2rem, 5vw, 1.65rem);
+    }
+
+    .masthead {
+      gap: 0.4rem;
+    }
+
+    .masthead button {
+      white-space: nowrap;
+    }
+
+    .scoreboard,
+    .game-nav,
+    .table {
+      margin-top: 0.35rem;
+    }
+
+    .game-nav {
+      display: flex;
+      gap: 0.4rem;
+    }
+
+    .game-nav button {
+      flex: 1;
+      padding-inline: 0.3rem;
+    }
+
+    .scoreboard > p,
+    .hand-hint {
+      display: none;
+    }
+
+    .seat {
+      padding: 0.22rem 0.5rem;
+      line-height: 1.15;
+    }
+
+    .table {
+      padding: 0.5rem 0.65rem;
+    }
+
+    .table-heading {
+      margin-bottom: 0.35rem;
+    }
+
+    .table-heading h2,
+    .table h3 {
+      font-size: 1.15rem;
+    }
+
+    .piles {
+      margin: 0.25rem 0;
+    }
+
+    .pile-back,
+    .pile-discard {
+      height: 1.3rem;
+    }
+
+    .phase-content > p {
+      margin: 0.3rem 0;
+    }
+
+    .phase-content > button {
+      width: 100%;
+    }
+
+    .showdown-summary {
+      margin-bottom: 0.5rem;
+    }
+
+    .showdown-summary p {
+      margin: 0.25rem 0;
+    }
+
+    .showdown-summary button,
+    .trash-discards {
+      margin-bottom: 0.25rem;
+    }
+
+    .dialog-heading button {
+      min-height: 44px;
+    }
+  }
+
+  @media (max-width: 36rem) {
     .intro > div:first-child {
       width: 100%;
     }
@@ -981,6 +1295,72 @@
     summary {
       align-content: center;
       min-height: 44px;
+    }
+  }
+  @media (max-width: 36rem) and (max-height: 32rem),
+    (max-height: 32rem) and (pointer: coarse) {
+    .inline-sort,
+    .deck-action-hint {
+      display: none;
+    }
+
+    .compact-sort {
+      display: block;
+    }
+  }
+
+  @media (max-width: 36rem) and (max-height: 32rem) {
+    :global(.card-flight-front) {
+      --card-suit-size: 1.15rem;
+    }
+
+    .full-hand {
+      grid-template-columns: repeat(4, minmax(0, 3rem));
+      --card-suit-size: 1.15rem;
+    }
+
+    .result {
+      margin-bottom: 0.4rem;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) and (pointer: coarse) {
+    main.playing {
+      display: grid;
+      grid-template-columns: minmax(9rem, 0.42fr) minmax(0, 1fr);
+      grid-template-areas: 'header table' 'score table' 'nav table';
+      grid-template-rows: auto auto 1fr;
+      gap: 0.35rem 0.6rem;
+      align-items: start;
+    }
+
+    .masthead {
+      grid-area: header;
+      flex-wrap: wrap;
+    }
+
+    .scoreboard {
+      grid-area: score;
+      grid-template-columns: 1fr;
+      margin: 0;
+    }
+
+    .game-nav {
+      grid-area: nav;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 0;
+    }
+
+    .table {
+      grid-area: table;
+      margin: 0;
+    }
+
+    .full-hand {
+      display: flex;
+      --card-width: 2.75rem;
+      --card-suit-size: 1.15rem;
     }
   }
 </style>

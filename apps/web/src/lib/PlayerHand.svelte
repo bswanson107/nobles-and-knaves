@@ -161,6 +161,21 @@
     }
   }
 
+  @media (max-width: 36rem) and (max-height: 32rem) {
+    .hand {
+      grid-template-columns: repeat(4, minmax(0, 3rem));
+      --card-suit-size: 1.15rem;
+    }
+  }
+
+  @media (orientation: landscape) and (max-height: 32rem) and (pointer: coarse) {
+    .hand {
+      display: flex;
+      --card-width: 2.75rem;
+      --card-suit-size: 1.15rem;
+    }
+  }
+
   button:not(:disabled):active {
     transform: translateY(1px) scale(0.95);
   }

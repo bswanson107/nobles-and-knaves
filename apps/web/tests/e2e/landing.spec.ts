@@ -43,6 +43,6 @@ test('opens the rules on arrival and keeps them available during play', async ({
   ]);
   await page.getByRole('button', { name: 'Play as Knaves' }).click();
   await expect(guide).toBeHidden();
-  await page.getByText('How to play', { exact: true }).click();
+  await page.getByRole('heading', { name: 'How to play' }).click();
   await expect(guide).toBeVisible();
 });
