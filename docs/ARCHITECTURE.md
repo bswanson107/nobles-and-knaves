@@ -22,7 +22,7 @@ Engine has no dependency on apps, bots or analytics. Bots depend on engine publi
 - Action: discard selected IDs (empty allowed), steal selected ID or pass, trash selected ID or pass. Automatic phases handle shuffle, draw, showdown, scoring and reset deterministically.
 - createGame(config, seed), legalActions(state), applyAction(state, action), getPlayerView(state, playerId). Avoid materializing huge action spaces for future configurations; default discard subsets are at most 128.
 - evaluateHand(fiveCards), selectMandatoryHand(sevenCards), compareShowdownHands(a,b). Keep selection and comparison distinct. Return category, VP, tiebreak vector and selected IDs.
-- Use immutable or copy-on-write transitions, serializable data, seeded PRNG with explicit state and unbiased Fisher-Yates shuffle. Document PRNG algorithm and seed format. Separate bot randomness from game randomness.
+- Use immutable or copy-on-write transitions, serializable data, seeded PRNG with explicit state and unbiased Fisher-Yates shuffle. The shuffle uses Xorshift32 with a nonzero unsigned 32-bit seed and returns its final state. Fisher–Yates uses rejection sampling for bounded choices. Separate bot randomness from game randomness.
 - Emit deterministic events for draws (private), discards, showdown, score changes, captures, trash, round start and terminal result. Redact private events from player views. Full replay logs are privileged and may contain hidden data.
 
 ## State machine
@@ -38,7 +38,7 @@ Bots receive only player view, legal action information and independent seeded r
 Provide rules reference, hand and public discard display, selection and redraw controls, mandatory showdown explanation, score, deck sizes, steal/trash controls, round history and restart. Human-vs-bot first; local hot-seat with explicit handoff and hidden hands next. Never expose hidden state in rendered UI; local browser users can technically inspect memory, so this is not a secure online multiplayer architecture. Use accessible controls and responsive layouts.
 
 ## CI/CD
-GitHub Actions on PRs and main: frozen pnpm install, lint, typecheck, unit tests, build; add Playwright smoke tests once UI exists. Manual workflow for bounded simulation runs with validated inputs and downloadable artifacts. Set job timeouts and avoid unbounded artifact sizes. Vercel imports repository, targets apps/web with workspace dependencies and deploys main; PR previews where supported. Owner reviews and merges PRs. No secrets needed for core engine. Deployment configuration and service limits must be verified during setup.
+GitHub Actions on PRs and main: frozen pnpm install, lint, typecheck, unit tests, build; add Playwright smoke tests once UI exists. Manual workflow for bounded simulation runs with validated inputs and downloadable artifacts. Set job timeouts and avoid unbounded artifact sizes. Each push to main deploys the static apps/web build to GitHub Pages. The project owner tests the deployed site and directs the next iteration. No secrets needed for core engine. Deployment configuration and service limits must be verified during setup.
 
-## First task
-Scaffold workspace and placeholder page only, establish scripts and CI, verify checks, update README with actual commands. Do not implement gameplay until scaffolding is reviewed. Proposed interfaces, simulation cap and package layout are engineering defaults, not additional game rules.
+## Initial milestone
+Scaffold workspace and placeholder page only, establish scripts and CI, verify checks, update README with actual commands. The scaffolding milestone is complete. See the README roadmap for the implementation order. Proposed interfaces, simulation cap and package layout are engineering defaults, not additional game rules.

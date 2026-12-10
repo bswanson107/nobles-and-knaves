@@ -13,7 +13,7 @@ The project is digital-first to enable reproducible automated balance testing be
 
 ## Status
 
-Milestone 1 provides the workspace, a placeholder web page, a simulator entry point, and CI. Gameplay begins in Milestone 2.
+Milestone 2 provides the standard deck, seeded shuffle, and mandatory hand evaluator. The deployed site shows the landing page while the game state and browser gameplay are built in later milestones.
 
 ## Roadmap
 
@@ -27,15 +27,15 @@ Milestone 1 provides the workspace, a placeholder web page, a simulator entry po
 
 ## Repository structure
 
-| Path                 | Purpose                                      |
-| -------------------- | -------------------------------------------- |
-| `apps/web`           | SvelteKit landing page and browser tests     |
-| `apps/simulator`     | Headless Node.js CLI scaffold                |
-| `packages/engine`    | Reserved for the shared game rules and state |
-| `packages/bots`      | Reserved for bot strategies                  |
-| `packages/analytics` | Reserved for simulation reporting            |
-| `docs`               | Game rules, design, and architecture         |
-| `.github/workflows`  | Pull request and main-branch verification    |
+| Path                 | Purpose                                       |
+| -------------------- | --------------------------------------------- |
+| `apps/web`           | SvelteKit landing page and browser tests      |
+| `apps/simulator`     | Headless Node.js CLI scaffold                 |
+| `packages/engine`    | Shared card model, shuffle and hand evaluator |
+| `packages/bots`      | Reserved for bot strategies                   |
+| `packages/analytics` | Reserved for simulation reporting             |
+| `docs`               | Game rules, design, and architecture          |
+| `.github/workflows`  | Pull request and main-branch verification     |
 
 ## Development
 
@@ -57,9 +57,13 @@ Use Node.js 24.22.3 (see `.nvmrc`) and pnpm 11.25.0 (see `packageManager` in `pa
 
 If browser downloads are restricted, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to the path of an installed Chromium binary when running `pnpm test:e2e`.
 
-## Deployment
+## Development and playtesting workflow
 
-Target GitHub Actions for CI and simulation jobs, and Vercel for browser deployment. No paid infrastructure, backend or account system is required for the prototype.
+1. Make the requested changes and run the relevant checks.
+2. Commit the changes to `main` and push to GitHub.
+3. Confirm that GitHub Actions deployed the commit to GitHub Pages.
+4. The project owner tests the [deployed game](https://bswanson107.github.io/nobles-and-knaves/) and shares feedback.
+5. Repeat the cycle for the next requested changes.
 
 ## GitHub Pages
 

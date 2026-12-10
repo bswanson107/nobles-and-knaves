@@ -18,4 +18,4 @@ Read docs/RULES.md, docs/DESIGN.md and docs/ARCHITECTURE.md before implementatio
 - Do not add authentication, database, remote multiplayer, external AI calls, paid services or unnecessary infrastructure without approval.
 
 ## Workflow
-Implement only the requested scope. Run relevant lint, typecheck, tests and builds; report exact commands, failures and anything not verified. Update documentation when interfaces or commands change. Keep secrets out of source and logs. Commit lockfile; use frozen installs in CI. Provide a concise PR summary, testing evidence and unresolved decisions. Do not merge or deploy without owner authorization.
+Implement only the requested scope. Run relevant lint, typecheck, tests and builds; report exact commands, failures and anything not verified. Update documentation when interfaces or commands change. Keep secrets out of source and logs. Commit lockfile; use frozen installs in CI. Commit requested changes to main and push. Verify the automatic GitHub Pages deployment, then share the deployed link, checks and unresolved decisions with the owner. The owner tests the site and directs the next iteration.
