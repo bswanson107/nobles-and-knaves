@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { strategies } from '@nobles-and-knaves/bots';
+  import { asset } from '$app/paths';
+  import { strategies } from '@pirate-poker/bots';
   import {
     applyAction,
     createStandardDeck,
@@ -8,14 +9,14 @@
     getPlayerView,
     players,
     suits,
-  } from '@nobles-and-knaves/engine';
+  } from '@pirate-poker/engine';
   import type {
     Card,
     CardId,
     GameAction,
     GameState,
     Player,
-  } from '@nobles-and-knaves/engine';
+  } from '@pirate-poker/engine';
   import HowToPlay from '$lib/HowToPlay.svelte';
   import CardFace from '$lib/CardFace.svelte';
   import PlayerHand from '$lib/PlayerHand.svelte';
@@ -280,10 +281,11 @@
 </script>
 
 <svelte:head>
-  <title>Nobles &amp; Knaves</title>
+  <title>Pirate Poker</title>
+  <link rel="icon" href={asset('/pirate-poker.png')} />
   <meta
     name="description"
-    content="Play a two-player deck-building poker duel against a bot."
+    content="Play Pirate Poker, a deck-building duel between the Redbeards and Blackbeards."
   />
 </svelte:head>
 
@@ -324,7 +326,9 @@
 <main class:playing={!!view}>
   <header class="masthead">
     <div>
-      <h1>Nobles &amp; Knaves</h1>
+      <h1>
+        <span class="wordmark-icon" aria-hidden="true">⚓︎</span> Pirate Poker
+      </h1>
       {#if !view}<p>A two-player deck-building poker game.</p>{/if}
     </div>
     {#if view}<button
@@ -339,26 +343,28 @@
   {#if !view}
     <section class="intro" aria-labelledby="choose">
       <div>
-        <h2 id="choose">Choose your faction</h2>
+        <h2 id="choose">Choose your crew</h2>
         <p>
-          Reach 3 victory points to beat the computer. Nobles start with hearts
-          and diamonds. Knaves start with clubs and spades.
+          Reach 3 victory points to beat the computer. {faction.nobles} start with
+          hearts and diamonds. {faction.knaves} start with clubs and spades.
         </p>
         <div class="actions">
-          <button onclick={() => start('nobles')}
-            >Play as Nobles <span aria-hidden="true">♥</span></button
+          <button onclick={() => start('nobles')} class="red-crew"
+            >Play as {faction.nobles} <span aria-hidden="true">♥</span></button
           >
-          <button class="secondary" onclick={() => start('knaves')}
-            >Play as Knaves <span aria-hidden="true">♠</span></button
+          <button class="black-crew" onclick={() => start('knaves')}
+            >Play as {faction.knaves} <span aria-hidden="true">♠</span></button
           >
         </div>
       </div>
-      <div class="emblem" aria-hidden="true"><span>♥</span><span>♠</span></div>
+      <div class="emblem" aria-hidden="true">
+        <span class="red-crew">♥</span><span class="black-crew">♠</span>
+      </div>
     </section>
   {:else}
     <section class="scoreboard" aria-label="Scoreboard">
       {#each players as player (player)}
-        <div class="seat" class:nobles={player === 'nobles'}>
+        <div class="seat" class:red-seat={player === 'nobles'}>
           <div>
             <strong>{faction[player]}</strong><small
               >{player === human ? 'You' : 'Bot'} · {view.players[player]
@@ -442,9 +448,7 @@
                 <h3 class="result" role="status">
                   {view.result.winner === null
                     ? 'Game ends in a draw'
-                    : view.result.winner === human
-                      ? 'You win!'
-                      : 'The bot wins'}
+                    : faction[view.result.winner] + ' win!'}
                 </h3>
               {/if}
               <div class="showdown-actions">
@@ -470,7 +474,7 @@
                   <span
                     bind:this={drawPile}
                     class="pile-back"
-                    aria-hidden="true">♦</span
+                    aria-hidden="true">⚓︎</span
                   >
                   Draw · {view.players[human].drawCount}
                 </div>
@@ -710,8 +714,9 @@
         <li>
           Round {event.showdown.round}: {event.showdown.winner
             ? faction[event.showdown.winner] + ' won the showdown'
-            : 'showdown tied'}. Nobles {event.scores.nobles} VP · Knaves {event
-            .scores.knaves} VP.
+            : 'showdown tied'}. {faction.nobles}
+          {event.scores.nobles} VP · {faction.knaves}
+          {event.scores.knaves} VP.
         </li>
       {:else if (event.type === 'steal' || event.type === 'trash') && event.card}
         <li>
@@ -800,8 +805,8 @@
     border-radius: 0.28rem;
     background: repeating-linear-gradient(
       45deg,
-      #284b40 0 4px,
-      #203c35 4px 8px
+      #334957 0 4px,
+      #22333f 4px 8px
     );
     color: #f1d392;
     font-family: Georgia, serif;
@@ -849,14 +854,14 @@
 
   .showdown-hand {
     padding: 0.55rem;
-    border: 1px solid #719081;
+    border: 1px solid #738c9c;
     border-radius: 0.6rem;
     animation: showdown-hand 280ms 360ms ease-out both;
   }
 
   .showdown-hand.winner {
     border-color: #efca78;
-    background: #29463a;
+    background: #2c4655;
     box-shadow: 0 0 16px #efca7833;
     animation-name: showdown-winner;
   }
@@ -904,7 +909,7 @@
   @keyframes showdown-winner {
     from {
       opacity: 0.48;
-      border-color: #719081;
+      border-color: #738c9c;
       background: transparent;
       box-shadow: none;
     }
@@ -960,6 +965,9 @@
     color: #791e2a;
     font-size: clamp(1.85rem, 6vw, 3.65rem);
   }
+  .wordmark-icon {
+    color: #594320;
+  }
   h2 {
     font-size: clamp(1.55rem, 4vw, 2.35rem);
   }
@@ -981,7 +989,7 @@
   }
   .intro,
   .table {
-    background: #182e28;
+    background: #172b36;
     color: #fff9eb;
     padding: clamp(0.95rem, 4vw, 2rem);
   }
@@ -990,6 +998,8 @@
     justify-content: space-between;
     align-items: center;
     gap: 1rem;
+    background: radial-gradient(ellipse at 85% 0%, #314c5d, #172b36 70%);
+    border: 1px solid #536c7a;
   }
   .intro p {
     max-width: 42ch;
@@ -1001,6 +1011,18 @@
       clamp(1.4rem, 7vw, 5rem)/1 Georgia,
       serif;
     gap: 0.15em;
+  }
+  .emblem span {
+    display: grid;
+    place-items: center;
+    width: 1.3em;
+    height: 1.65em;
+    border: 1px solid #d7b475;
+    border-radius: 0.1em;
+    transform: rotate(-8deg);
+  }
+  .emblem .black-crew {
+    transform: rotate(8deg);
   }
   .actions {
     flex-wrap: wrap;
@@ -1021,6 +1043,16 @@
   button.secondary {
     background: #fff9eb;
     border-color: #cbbaa4;
+  }
+  .red-crew {
+    background: #861f36;
+    color: #fff9eb;
+    border-color: #dc8a91;
+  }
+  .black-crew {
+    background: #232329;
+    color: #fff9eb;
+    border-color: #c8bdad;
   }
   button:focus-visible,
   summary:focus-visible {
@@ -1052,9 +1084,13 @@
     background: #fff9eb;
     border: 1px solid #d6c7b4;
     border-radius: 0.55rem;
+    border-inline-start: 0.24rem solid #232329;
     padding: 0.5rem 0.75rem;
   }
-  .seat.nobles strong {
+  .seat.red-seat {
+    border-inline-start-color: #861f36;
+  }
+  .seat.red-seat strong {
     color: #791e2a;
   }
   .seat small {
@@ -1200,7 +1236,7 @@
   }
 
   dialog::backdrop {
-    background: #0b1814bb;
+    background: #0d1924bb;
   }
 
   .dialog-heading {
@@ -1224,7 +1260,7 @@
   }
 
   .dialog-body .showdown-hand {
-    background: #182e28;
+    background: #172b36;
     color: #fff9eb;
     animation: none;
   }

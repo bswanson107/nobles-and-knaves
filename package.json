@@ -1,5 +1,5 @@
 {
-  "name": "nobles-and-knaves",
+  "name": "pirate-poker",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",
@@ -8,15 +8,15 @@
     "pnpm": "11.25.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @nobles-and-knaves/bots... build && pnpm --filter @nobles-and-knaves/web dev",
+    "dev": "pnpm --filter @pirate-poker/bots... build && pnpm --filter @pirate-poker/web dev",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "pnpm --filter @nobles-and-knaves/bots... build && pnpm -r run typecheck",
-    "test": "pnpm --filter @nobles-and-knaves/web test",
-    "test:e2e": "pnpm --filter @nobles-and-knaves/web test:e2e",
+    "typecheck": "pnpm --filter @pirate-poker/bots... build && pnpm -r run typecheck",
+    "test": "pnpm --filter @pirate-poker/web test",
+    "test:e2e": "pnpm --filter @pirate-poker/web test:e2e",
     "build": "pnpm -r run build",
-    "simulate": "pnpm --filter @nobles-and-knaves/simulator... build >&2 && node apps/simulator/dist/index.js"
+    "simulate": "pnpm --filter @pirate-poker/simulator... build >&2 && node apps/simulator/dist/index.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

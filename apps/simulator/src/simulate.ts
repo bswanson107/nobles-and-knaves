@@ -1,11 +1,7 @@
-import { strategies } from '@nobles-and-knaves/bots';
-import type { Strategy } from '@nobles-and-knaves/bots';
-import {
-  applyAction,
-  createGame,
-  getPlayerView,
-} from '@nobles-and-knaves/engine';
-import type { GameConfig, Player } from '@nobles-and-knaves/engine';
+import { strategies } from '@pirate-poker/bots';
+import type { Strategy } from '@pirate-poker/bots';
+import { applyAction, createGame, getPlayerView } from '@pirate-poker/engine';
+import type { GameConfig, Player } from '@pirate-poker/engine';
 
 export interface SimulationOptions {
   readonly games: number;

@@ -1,5 +1,5 @@
-import { cardColor } from '@nobles-and-knaves/engine';
-import type { Card, Player } from '@nobles-and-knaves/engine';
+import { cardColor } from '@pirate-poker/engine';
+import type { Card, Player } from '@pirate-poker/engine';
 
 const suitSymbols = { clubs: '♣', diamonds: '♦', hearts: '♥', spades: '♠' };
 const faceRanks: Record<number, string> = {
@@ -25,6 +25,6 @@ export function cardDisplay(card: Card) {
 }
 
 export const faction: Record<Player, string> = {
-  nobles: 'Nobles',
-  knaves: 'Knaves',
+  nobles: 'Redbeards',
+  knaves: 'Blackbeards',
 };

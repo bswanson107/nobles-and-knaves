@@ -1,9 +1,5 @@
-import { selectMandatoryHand, shuffle } from '@nobles-and-knaves/engine';
-import type {
-  Card,
-  GameAction,
-  getPlayerView,
-} from '@nobles-and-knaves/engine';
+import { selectMandatoryHand, shuffle } from '@pirate-poker/engine';
+import type { Card, GameAction, getPlayerView } from '@pirate-poker/engine';
 
 export type PlayerView = ReturnType<typeof getPlayerView>;
 export type BotDecision = { action: GameAction; seed: number };

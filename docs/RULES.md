@@ -1,10 +1,10 @@
-# Nobles & Knaves — Rules v0.3
+# Pirate Poker — Rules v0.3
 
 ## Setup and objective
-Two players use exactly one standard 52-card deck, without jokers. Nobles own the 26 hearts and diamonds; Knaves own the 26 clubs and spades. Factions have identical mechanics. Each starts at zero victory points (VP). First to reach or exceed 3 VP wins, subject to simultaneous victory below. There is no round limit.
+Two players use exactly one standard 52-card deck, without jokers. Redbeards own the 26 hearts and diamonds; Blackbeards own the 26 clubs and spades. Factions have identical mechanics. Each starts at zero victory points (VP). First to reach or exceed 3 VP wins, subject to simultaneous victory below. There is no round limit.
 
 ## Round sequence
-1. Independently shuffle each player's entire owned deck and draw seven cards each. Knaves start round one; alternate the starting player each subsequent round.
+1. Independently shuffle each player's entire owned deck and draw seven cards each. Blackbeards start round one; alternate the starting player each subsequent round.
 2. Starting player discards and redraws, then the other player does so.
 3. Repeat step 2 in the same order.
 4. Reveal both seven-card hands simultaneously, determine mandatory five-card hands, compare showdown strength, and award both players their VP.

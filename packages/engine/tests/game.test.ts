@@ -75,7 +75,7 @@ function expectConservation(state: GameState) {
 }
 
 describe('round engine', () => {
-  it('deals by faction, starts with Knaves, and replaces public discards from the draw pile', () => {
+  it('deals by faction, starts with the black faction, and replaces public discards from the draw pile', () => {
     const state = createGame({}, 42);
     expect(state.starter).toBe('knaves');
     for (const [player, color] of [

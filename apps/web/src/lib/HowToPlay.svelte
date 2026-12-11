@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { handPoints, showdownOrder } from '@nobles-and-knaves/engine';
-  import type { HandCategory } from '@nobles-and-knaves/engine';
+  import { handPoints, showdownOrder } from '@pirate-poker/engine';
+  import type { HandCategory } from '@pirate-poker/engine';
 
   let {
     expanded = false,
@@ -195,7 +195,7 @@
   }
 
   thead {
-    background: #182e28;
+    background: #172b36;
     color: #fff9eb;
   }
 

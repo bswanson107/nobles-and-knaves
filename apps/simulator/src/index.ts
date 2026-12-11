@@ -1,16 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import { argv, stderr, stdout, exit } from 'node:process';
 import { parseArgs } from 'node:util';
-import { strategies } from '@nobles-and-knaves/bots';
-import type { Strategy } from '@nobles-and-knaves/bots';
+import { strategies } from '@pirate-poker/bots';
+import type { Strategy } from '@pirate-poker/bots';
 import { resultsCsv, simulate } from './simulate.js';
 
 const help = `Usage: pnpm simulate [options]
   --games <count>             Number of games (default 20)
   --seed <integer>            Nonzero unsigned 32-bit seed (default 1)
   --round-cap <count>          Maximum completed rounds per game (default 500)
-  --nobles <strategy>          Nobles bot (default heuristic-v1)
-  --knaves <strategy>          Knaves bot (default random-v1)
+  --redbeards <strategy>      Redbeards bot (default heuristic-v1)
+  --blackbeards <strategy>    Blackbeards bot (default random-v1)
   --paired                    Swap factions on alternating games with the same deal seed
   --target-vp <count>          Experimental VP target
   --discard-turns <count>     Experimental discard opportunities per player
@@ -45,8 +45,10 @@ try {
       games: { type: 'string', default: '20' },
       seed: { type: 'string', default: '1' },
       'round-cap': { type: 'string', default: '500' },
-      nobles: { type: 'string', default: 'heuristic-v1' },
-      knaves: { type: 'string', default: 'random-v1' },
+      redbeards: { type: 'string' },
+      blackbeards: { type: 'string' },
+      nobles: { type: 'string' },
+      knaves: { type: 'string' },
       paired: { type: 'boolean', default: false },
       'target-vp': { type: 'string' },
       'discard-turns': { type: 'string' },
@@ -63,8 +65,8 @@ try {
       seed: integer(values.seed)!,
       roundCap: integer(values['round-cap'])!,
       matchup: {
-        nobles: strategy(values.nobles),
-        knaves: strategy(values.knaves),
+        nobles: strategy(values.redbeards ?? values.nobles ?? 'heuristic-v1'),
+        knaves: strategy(values.blackbeards ?? values.knaves ?? 'random-v1'),
       },
       paired: values.paired,
       config: {

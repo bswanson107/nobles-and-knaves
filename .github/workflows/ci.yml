@@ -27,5 +27,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm --filter @nobles-and-knaves/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @pirate-poker/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e

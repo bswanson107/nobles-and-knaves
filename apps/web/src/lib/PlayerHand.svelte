@@ -3,7 +3,7 @@
   import { allowsMotion } from './card-motion.js';
   import { tick } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import type { Card, CardId } from '@nobles-and-knaves/engine';
+  import type { Card, CardId } from '@pirate-poker/engine';
   import CardFace from './CardFace.svelte';
   import { cardDisplay } from './cards.js';
 

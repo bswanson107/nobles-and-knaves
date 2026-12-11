@@ -34,7 +34,7 @@ export async function flyCard(
   if (deal) {
     const back = globalThis.document.createElement('span');
     back.className = 'card-flight-back';
-    back.textContent = '♦';
+    back.textContent = '⚓︎';
     ghost.append(back);
   }
   globalThis.document.body.append(ghost);

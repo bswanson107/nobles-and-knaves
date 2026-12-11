@@ -1,5 +1,5 @@
 {
-  "name": "@nobles-and-knaves/bots",
+  "name": "@pirate-poker/bots",
   "private": true,
   "type": "module",
   "exports": {
@@ -11,6 +11,6 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@nobles-and-knaves/engine": "workspace:*"
+    "@pirate-poker/engine": "workspace:*"
   }
 }

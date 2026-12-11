@@ -1,5 +1,5 @@
 {
-  "name": "@nobles-and-knaves/web",
+  "name": "@pirate-poker/web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,7 +22,7 @@
     "vitest": "^4.0.0"
   },
   "dependencies": {
-    "@nobles-and-knaves/bots": "workspace:*",
-    "@nobles-and-knaves/engine": "workspace:*"
+    "@pirate-poker/bots": "workspace:*",
+    "@pirate-poker/engine": "workspace:*"
   }
 }

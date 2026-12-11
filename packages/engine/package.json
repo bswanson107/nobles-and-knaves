@@ -1,5 +1,5 @@
 {
-  "name": "@nobles-and-knaves/engine",
+  "name": "@pirate-poker/engine",
   "private": true,
   "type": "module",
   "exports": {

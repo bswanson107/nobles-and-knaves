@@ -1,4 +1,4 @@
-# Technical architecture
+# Pirate Poker technical architecture
 
 ## Proposed workspace
 ```text
@@ -32,6 +32,8 @@ Preparation -> discard 1 (starter, opponent) -> discard 2 (starter, opponent) ->
 Exhaustive category examples and all 13 circular straights/straight flushes; invalid wraps; same-color non-flush; kicker comparisons; exact ties; mandatory scoring over stronger non-scoring subsets; quads over full house for selection but not showdown; both scoring simultaneously including overshoot and exact draw. Test discard limits, pass, turn alternation, no discard recycling, capture of unused cards, recapture, steal-before-trash, minimum size boundaries, permanent trash, full reshuffle, no post-terminal actions, hidden view redaction, deterministic replay and conservation across randomized legal games. Add browser tests for a complete human-vs-bot game and hot-seat privacy.
 
 ## Bots and simulation
+The Redbeards and Blackbeards use the stable faction IDs `nobles` and `knaves` respectively in engine state and simulation output.
+
 Bots receive only player view, legal action information and independent seeded randomness. Start with random legal and deterministic heuristic policies. Do not call LLMs per action. Use bounded decision budgets and explicit strategy versions. CLI should support game count, base seed, bot matchup, configuration overrides and round cap. Derive per-game seeds independently of worker scheduling; use paired swapped-seat comparisons. Produce JSON summary, CSV game-level results and optionally detailed replay logs for selected seeds. Include config, commit/version, seed, bot versions, duration and outcome labels. Distinguish terminal win, terminal draw, proven stall, round-cap truncation and execution error. Only label a stall when no possible legal continuation can change the outcome; repeated random states alone are insufficient. A configurable simulation cap (proposed initial 500 rounds) prevents infinite jobs without changing game rules. Benchmark before adding parallel workers or optimizing evaluator.
 
 ## Web UI

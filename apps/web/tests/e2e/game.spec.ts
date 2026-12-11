@@ -4,8 +4,8 @@ test('plays a complete seeded match with redraw, steal, trash, and restart', asy
   page,
 }) => {
   await page.goto('./?seed=2');
-  await expect(page).toHaveTitle('Nobles & Knaves');
-  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  await expect(page).toHaveTitle('Pirate Poker');
+  await page.getByRole('button', { name: 'Play as Redbeards' }).click();
 
   const table = page.getByRole('region', { name: /^Round / });
   const cards = table.getByRole('button', {
@@ -48,11 +48,11 @@ test('plays a complete seeded match with redraw, steal, trash, and restart', asy
   expect(showdowns).toBeGreaterThan(0);
   expect(stole).toBe(true);
   expect(trashed).toBe(true);
-  await expect(table.getByRole('status')).toHaveText('The bot wins');
+  await expect(table.getByRole('status')).toHaveText('Blackbeards win!');
 
   await page.getByText('Round history', { exact: true }).click();
-  await expect(page.getByText(/Nobles stole/).first()).toBeVisible();
-  await expect(page.getByText(/Nobles trashed/).first()).toBeVisible();
+  await expect(page.getByText(/Redbeards stole/).first()).toBeVisible();
+  await expect(page.getByText(/Redbeards trashed/).first()).toBeVisible();
   await table.getByRole('button', { name: 'Play again' }).click();
   await expect(page.getByRole('region', { name: 'Round 1' })).toBeVisible();
   await expect(
@@ -60,7 +60,7 @@ test('plays a complete seeded match with redraw, steal, trash, and restart', asy
   ).toHaveCount(2);
 });
 
-test('starts a Knaves match on a narrow screen', async ({ page }) => {
+test('starts a Blackbeards match on a narrow screen', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./?seed=2');
   const rules = page.getByRole('button', { name: 'How to play' });
@@ -84,7 +84,7 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
     () => document.documentElement.scrollWidth,
   );
   expect(landingOverflow).toBeLessThanOrEqual(320);
-  await page.getByRole('button', { name: 'Play as Knaves' }).click();
+  await page.getByRole('button', { name: 'Play as Blackbeards' }).click();
   await expect(
     page
       .getByRole('region', { name: 'Round 1' })
@@ -114,7 +114,7 @@ test('starts a Knaves match on a narrow screen', async ({ page }) => {
 
   await page.getByRole('button', { name: 'New game' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Choose your faction' }),
+    page.getByRole('heading', { name: 'Choose your crew' }),
   ).toBeVisible();
 });
 
@@ -128,14 +128,14 @@ test('keeps the mobile match on one screen and opens reference dialogs', async (
     reducedMotion: 'reduce',
   });
   await page.goto('./?seed=2');
-  await page.getByRole('button', { name: 'Play as Nobles' }).tap();
+  await page.getByRole('button', { name: 'Play as Redbeards' }).tap();
   await page.getByRole('button', { name: 'Sort', exact: true }).tap();
   const sort = page.getByRole('dialog', { name: 'Sort hand' });
   await sort.getByRole('button', { name: 'Rank', exact: true }).tap();
   await expect(sort).toBeHidden();
   await expect(sort).toBeHidden();
   await page.reload();
-  await page.getByRole('button', { name: 'Play as Nobles' }).tap();
+  await page.getByRole('button', { name: 'Play as Redbeards' }).tap();
   const history = page.getByRole('button', { name: 'History' });
   await history.tap();
   await expect(
@@ -156,8 +156,8 @@ test('keeps the mobile match on one screen and opens reference dialogs', async (
   await cards.first().tap();
   await table.getByRole('button', { name: 'Redraw 1' }).tap();
   const publicDiscards = page.getByRole('region', { name: 'Public discards' });
-  await expect(publicDiscards.getByText('Nobles')).toBeVisible();
-  await expect(publicDiscards.getByText('Knaves')).toBeVisible();
+  await expect(publicDiscards.getByText('Redbeards')).toBeVisible();
+  await expect(publicDiscards.getByText('Blackbeards')).toBeVisible();
   await expect(
     publicDiscards.getByRole('img', { name: discarded! }),
   ).toBeVisible();
@@ -224,7 +224,7 @@ test('sorts and rearranges a hand without losing selections or custom order', as
   page,
 }) => {
   await page.goto('./?seed=2');
-  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   const hand = page.getByRole('group', { name: 'Your cards' });
   const cards = hand.getByRole('button');
   const ids = () =>
@@ -291,7 +291,7 @@ test('reorders with a touch drag before release and keeps the page still', async
     isMobile: true,
   });
   await page.goto('./?seed=2');
-  await page.getByRole('button', { name: 'Play as Knaves' }).tap();
+  await page.getByRole('button', { name: 'Play as Blackbeards' }).tap();
   const cards = page
     .getByRole('group', { name: 'Your cards' })
     .getByRole('button');
@@ -332,7 +332,7 @@ test('moves a discard to the pile, flips the replacement, and stages the showdow
   page,
 }) => {
   await page.goto('./?seed=2');
-  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   const hand = page.getByRole('group', { name: 'Your cards' });
   await expect(hand.getByRole('button')).toHaveCount(7);
   const first = hand.getByRole('button').first();
@@ -387,7 +387,7 @@ test('reduced motion updates cards immediately and skips showdown staging', asyn
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./?seed=2');
-  await page.getByRole('button', { name: 'Play as Nobles' }).click();
+  await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   const hand = page.getByRole('group', { name: 'Your cards' });
   await expect(hand.getByRole('button')).toHaveCount(7);
   await hand.getByRole('button').first().click();

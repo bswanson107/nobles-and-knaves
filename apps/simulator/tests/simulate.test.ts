@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { strategies } from '@nobles-and-knaves/bots';
-import { createGame, getPlayerView } from '@nobles-and-knaves/engine';
+import { strategies } from '@pirate-poker/bots';
+import { createGame, getPlayerView } from '@pirate-poker/engine';
 import { resultsCsv, simulate } from '../src/simulate.js';
 import type { SimulationOptions } from '../src/simulate.js';
 

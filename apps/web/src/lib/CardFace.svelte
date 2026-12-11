@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Card } from '@nobles-and-knaves/engine';
+  import type { Card } from '@pirate-poker/engine';
   import { cardDisplay } from './cards.js';
 
   let { card, small = false }: { card: Card; small?: boolean } = $props();

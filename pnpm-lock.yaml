@@ -38,10 +38,10 @@ importers:
 
   apps/simulator:
     dependencies:
-      '@nobles-and-knaves/bots':
+      '@pirate-poker/bots':
         specifier: workspace:*
         version: link:../../packages/bots
-      '@nobles-and-knaves/engine':
+      '@pirate-poker/engine':
         specifier: workspace:*
         version: link:../../packages/engine
     devDependencies:
@@ -51,10 +51,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@nobles-and-knaves/bots':
+      '@pirate-poker/bots':
         specifier: workspace:*
         version: link:../../packages/bots
-      '@nobles-and-knaves/engine':
+      '@pirate-poker/engine':
         specifier: workspace:*
         version: link:../../packages/engine
     devDependencies:
@@ -90,7 +90,7 @@ importers:
 
   packages/bots:
     dependencies:
-      '@nobles-and-knaves/engine':
+      '@pirate-poker/engine':
         specifier: workspace:*
         version: link:../engine
 

@@ -11,10 +11,10 @@ export default defineConfig({
       '../simulator/tests/**/*.test.ts',
     ],
     alias: {
-      '@nobles-and-knaves/engine': fileURLToPath(
+      '@pirate-poker/engine': fileURLToPath(
         new URL('../../packages/engine/src/index.ts', import.meta.url),
       ),
-      '@nobles-and-knaves/bots': fileURLToPath(
+      '@pirate-poker/bots': fileURLToPath(
         new URL('../../packages/bots/src/index.ts', import.meta.url),
       ),
     },

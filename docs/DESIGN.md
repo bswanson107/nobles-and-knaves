@@ -1,7 +1,7 @@
 # Game design
 
 ## Vision
-A compact, replayable tabletop duel using only a standard deck. The red Nobles and black Knaves evoke a historical class struggle without asymmetric mechanics. Digital development exists to validate balance and support human playtesting, not replace the physical game.
+A compact, replayable tabletop duel using only a standard deck. The Redbeards and Blackbeards are rival pirate crews with identical mechanics. Digital development exists to validate balance and support human playtesting, not replace the physical game.
 
 ## Core incentives
 Conquest: strong non-scoring hands win rounds and permit capturing cards. Capturing an opposing rank unlocks trips/full houses and potentially quads. Refinement: losses allow optional trashing and may shrink the deck through capture, increasing draw consistency. Scoring: mandatory scoring hands earn VP but rank below non-scoring hands, exposing valuable cards to theft. A player can win the game while losing most showdowns.

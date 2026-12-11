@@ -4,9 +4,13 @@ test('shows the game introduction on the built landing page', async ({
   page,
 }) => {
   await page.goto('./');
-  await expect(page).toHaveTitle('Nobles & Knaves');
+  await expect(page).toHaveTitle('Pirate Poker');
+  const favicon = page.locator('link[rel="icon"]');
+  await expect(favicon).toHaveAttribute('href', /pirate-poker\.png$/);
+  const iconUrl = new URL((await favicon.getAttribute('href'))!, page.url());
+  await expect(await page.request.get(iconUrl.href)).toBeOK();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Nobles & Knaves' }),
+    page.getByRole('heading', { level: 1, name: 'Pirate Poker' }),
   ).toBeVisible();
   await expect(
     page.getByText('A two-player deck-building poker game.', { exact: false }),
@@ -41,7 +45,7 @@ test('opens the rules on arrival and keeps them available during play', async ({
     '2 VP',
     '3 VP',
   ]);
-  await page.getByRole('button', { name: 'Play as Knaves' }).click();
+  await page.getByRole('button', { name: 'Play as Blackbeards' }).click();
   await expect(guide).toBeHidden();
   await page.getByRole('heading', { name: 'How to play' }).click();
   await expect(guide).toBeVisible();

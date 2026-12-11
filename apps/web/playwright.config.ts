@@ -9,7 +9,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: devices['Desktop Chrome'] }],
   webServer: {
     command:
-      'pnpm --filter @nobles-and-knaves/web... build && pnpm preview --host 127.0.0.1 --port 4173 --strictPort',
+      'pnpm --filter @pirate-poker/web... build && pnpm preview --host 127.0.0.1 --port 4173 --strictPort',
     url: baseURL,
   },
 });
