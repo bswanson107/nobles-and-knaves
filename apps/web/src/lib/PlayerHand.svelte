@@ -22,10 +22,12 @@
     reorder,
     hidden,
     busy,
+    choosingSwaps,
   }: {
     cards: readonly Card[];
     hidden: readonly CardId[];
     busy: boolean;
+    choosingSwaps: boolean;
     selection: readonly CardId[];
     select: (card: Card) => void;
     reorder: (source: CardId, target: CardId) => void;
@@ -65,14 +67,17 @@
       slot.getBoundingClientRect(),
     );
     const slot = slots[index]!;
+    const width =
+      hand.querySelectorAll('[data-hand-card]')[index]?.clientWidth ??
+      slot.width;
     drag = {
       card,
       pointer: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       left: slot.left - row.left,
-      maxLeft: row.width - slot.width,
-      width: slot.width,
+      maxLeft: row.width - width,
+      width,
       slots: slots.map((box) => box.left + box.width / 2),
       initialCenter: slot.left + slot.width / 2,
       target: index,
@@ -152,6 +157,8 @@
   {#each visibleCards as card, index (card.id)}
     <div
       data-hand-slot
+      class:last={index === visibleCards.length - 1}
+      style:z-index={index}
       animate:flip={{
         duration: () => (drag?.active && allowsMotion() ? 120 : 0),
       }}
@@ -174,6 +181,12 @@
         }}
       >
         <CardFace {card} />
+        {#if choosingSwaps}
+          <span class="swap-marker" aria-hidden="true">
+            {#if selection.includes(card.id)}<span class="discard">×</span
+              >{:else}<span class="lock"></span>{/if}
+          </span>
+        {/if}
       </button>
     </div>
   {/each}
@@ -198,18 +211,21 @@
     --card-width: 100%;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 4.35rem));
-    gap: clamp(0.2rem, 1vw, 0.38rem);
+    grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.38fr);
+    width: min(100%, 23.25rem);
+    --card-background: linear-gradient(145deg, #fffdf5, #fbf1dd);
+    --card-border: #a89a84;
     margin: 0.5rem 0 0.8rem;
-    padding-block: clamp(1.15rem, 4vw, 2rem) 0.35rem;
+    padding-block: clamp(1.15rem, 4vw, 2rem) 1.1rem;
     touch-action: none;
     user-select: none;
     -webkit-touch-callout: none;
   }
 
   button {
+    position: relative;
     display: block;
-    width: 100%;
+    width: 138%;
     padding: 0;
     border: 0;
     border-radius: 0.4rem;
@@ -222,6 +238,53 @@
       transform 140ms ease,
       translate 140ms ease,
       box-shadow 140ms ease;
+  }
+
+  [data-hand-slot].last button {
+    width: 100%;
+  }
+
+  .swap-marker {
+    position: absolute;
+    top: calc(100% + 0.16rem);
+    left: 0.4rem;
+    display: grid;
+    width: 0.9rem;
+    height: 0.9rem;
+    place-items: center;
+    border-radius: 0.2rem;
+    background: #fff9eb;
+    color: #252527;
+  }
+
+  .discard {
+    color: #a71e34;
+    font:
+      800 0.95rem/0.8 system-ui,
+      sans-serif;
+  }
+
+  .lock {
+    position: relative;
+    width: 0.47rem;
+    height: 0.36rem;
+    margin-top: 0.19rem;
+    border-radius: 0.07rem;
+    background: currentColor;
+  }
+
+  .lock::before {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    width: 0.28rem;
+    height: 0.24rem;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+    border-bottom: 0;
+    border-radius: 0.2rem 0.2rem 0 0;
+    translate: -50% 0;
+    content: '';
   }
 
   @media (max-width: 36rem), (max-height: 32rem) and (pointer: coarse) {
@@ -265,7 +328,7 @@
     outline-offset: 3px;
   }
   button[aria-pressed='true'] {
-    translate: 0 -33%;
+    translate: 0 -16%;
   }
   button.dragging {
     opacity: 0.25;
@@ -275,7 +338,7 @@
     position: absolute;
     top: clamp(1.15rem, 4vw, 2rem);
     left: 0;
-    z-index: 2;
+    z-index: 8;
     pointer-events: none;
     border-radius: 0.4rem;
     box-shadow: 0 5px 12px #0b141090;

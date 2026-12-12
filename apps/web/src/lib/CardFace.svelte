@@ -23,9 +23,9 @@
     display: grid;
     width: var(--card-width, clamp(2.75rem, 8.2vw, 4.35rem));
     aspect-ratio: 0.7;
-    border: 1px solid #cdbfa9;
+    border: 1px solid var(--card-border, #cdbfa9);
     border-radius: 0.4rem;
-    background: #fff9eb;
+    background: var(--card-background, #fff9eb);
     color: #262321;
     position: relative;
     text-align: left;

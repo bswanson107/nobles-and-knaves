@@ -80,8 +80,7 @@
     nobles: ['hearts', 'diamonds'],
     knaves: ['clubs', 'spades'],
   };
-  const aceLow = (card: Card) => (card.rank === 14 ? 1 : card.rank);
-  const byRank = (a: Card, b: Card) => aceLow(a) - aceLow(b);
+  const byRank = (a: Card, b: Card) => a.rank - b.rank;
   const bySuitAndRank = (a: Card, b: Card) =>
     suits.indexOf(a.suit) - suits.indexOf(b.suit) || byRank(a, b);
 </script>

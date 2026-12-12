@@ -270,6 +270,7 @@
             {reorder}
             hidden={[]}
             busy={phase === 'challenge'}
+            choosingSwaps={phase !== 'show'}
           />
           <div class="actions sorting">
             <button class="secondary" onclick={() => sort('rank')}

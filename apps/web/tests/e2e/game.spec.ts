@@ -74,7 +74,19 @@ test('an unbeatable challenge ends after the swap and transfers two cards', asyn
   await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   await page.getByRole('button', { name: 'Play · risk 2 cards' }).click();
   const hand = page.getByRole('group', { name: 'Your cards' });
-  await hand.getByRole('button').first().click();
+  const first = hand.getByRole('button').first();
+  const second = hand.getByRole('button').nth(1);
+  await expect(hand.locator('.lock')).toHaveCount(7);
+  const left = (await first.boundingBox())!;
+  const right = (await second.boundingBox())!;
+  expect(left.x + left.width).toBeGreaterThan(right.x);
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(first.locator('.discard')).toHaveText('×');
+  await expect(first.locator('.lock')).toHaveCount(0);
+  await first.click();
+  await expect(first.locator('.lock')).toHaveCount(1);
+  await first.click();
   await page.getByRole('button', { name: 'Swap 1' }).click();
   await expect(
     page.getByRole('button', { name: 'Show five cards' }),
@@ -147,10 +159,10 @@ test('board references show eight ranked examples and all 52 cards in suit order
   await expect(inventory.getByRole('img')).toHaveCount(52);
   const redbeards = inventory.getByRole('region', { name: 'Redbeards' });
   await expect(redbeards.getByRole('img').first()).toHaveAccessibleName(
-    'Ace of hearts',
-  );
-  await expect(redbeards.getByRole('img').nth(1)).toHaveAccessibleName(
     '2 of hearts',
+  );
+  await expect(redbeards.getByRole('img').nth(12)).toHaveAccessibleName(
+    'Ace of hearts',
   );
   await expect(
     inventory.getByRole('region', { name: 'Trashed cards' }),
