@@ -82,9 +82,14 @@ describe('showdown ladder', () => {
     ]);
     expect(state.standing?.hand.category).toBe('high-card');
     expect(getPlayerView(state, 'nobles').standing?.cards).toHaveLength(5);
-    expect(JSON.stringify(getPlayerView(state, 'nobles'))).not.toContain(
-      'clubs-4',
+    const view = getPlayerView(state, 'nobles');
+    expect(view.hand.some((card) => card.id === 'clubs-4')).toBe(false);
+    expect(view.standing?.cards.some((card) => card.id === 'clubs-4')).toBe(
+      false,
     );
+    const publicIds = view.players.knaves.ownedCards.map((card) => card.id);
+    expect(publicIds).toEqual([...publicIds].sort());
+    expect(publicIds).toHaveLength(26);
     state = applyAction(state, { type: 'play', player: 'nobles' });
     state = submit(state, 'nobles', [
       'hearts-2',
@@ -116,10 +121,9 @@ describe('showdown ladder', () => {
       state =
         reason === 'fold'
           ? applyAction(state, { type: 'fold', player: 'nobles' })
-          : submit(
+          : applyAction(
               applyAction(state, { type: 'play', player: 'nobles' }),
-              'nobles',
-              red.slice(0, 5),
+              { type: 'swap', player: 'nobles', cards: [] },
             );
       expect(state.roundEnd?.reason).toBe(reason);
       expect(state.roundEnd?.revealed).toHaveLength(7);
@@ -256,10 +260,9 @@ describe('showdown ladder', () => {
       'clubs-5',
       'clubs-6',
     ]);
-    state = submit(
+    state = applyAction(
       applyAction(state, { type: 'play', player: 'nobles' }),
-      'nobles',
-      red.slice(0, 5),
+      { type: 'swap', player: 'nobles', cards: [] },
     );
     state = applyAction(state, {
       type: 'steal',

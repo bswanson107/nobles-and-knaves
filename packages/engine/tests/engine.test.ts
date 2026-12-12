@@ -61,7 +61,7 @@ describe('five-card evaluation', () => {
       }
     },
   );
-  it('rejects circular wraps and ranks a straight above a flush', () => {
+  it('rejects circular wraps and treats an ordinary flush as high card', () => {
     const wrap = evaluateHand(
       cards('clubs-13', 'clubs-14', 'spades-2', 'clubs-3', 'clubs-4'),
     );
@@ -72,6 +72,7 @@ describe('five-card evaluation', () => {
       cards('hearts-2', 'clubs-3', 'clubs-4', 'clubs-5', 'clubs-6'),
     );
     expect(wrap.category).toBe('high-card');
+    expect(flush.category).toBe('high-card');
     expect(compareShowdownHands(straight, flush)).toBe(1);
   });
 
@@ -102,7 +103,7 @@ describe('five-card evaluation', () => {
       cards('clubs-9', 'diamonds-9', 'hearts-14', 'spades-12', 'hearts-5'),
     ],
     [
-      'flush',
+      'high-card',
       [14, 13, 12, 4, 2],
       cards('hearts-14', 'hearts-13', 'hearts-12', 'hearts-4', 'hearts-2'),
     ],
@@ -112,7 +113,7 @@ describe('five-card evaluation', () => {
       cards('hearts-14', 'hearts-13', 'hearts-12', 'diamonds-4', 'hearts-2'),
     ],
   ] as const)(
-    'classifies %s and assigns VP and tiebreakers',
+    'classifies %s and assigns tiebreakers',
     (category, tiebreak, hand) => {
       expect(evaluateHand(hand)).toMatchObject({ category, tiebreak });
     },

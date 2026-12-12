@@ -18,6 +18,7 @@
     GameState,
     Player,
   } from '@pirate-poker/engine';
+  import BoardReference from '$lib/BoardReference.svelte';
   import CardFace from '$lib/CardFace.svelte';
   import PlayerHand from '$lib/PlayerHand.svelte';
   import HowToPlay from '$lib/HowToPlay.svelte';
@@ -146,12 +147,18 @@
 {#snippet cardRow(cards: readonly Card[], choose?: (card: Card) => void)}
   <div class="cards">
     {#each cards as card (card.id)}
-      {#if choose && eligible.has(card.id)}
+      {#if choose}
         <button
           class="card-choice"
+          disabled={!eligible.has(card.id)}
           aria-label={cardDisplay(card).label}
-          onclick={() => choose(card)}><CardFace {card} small /></button
+          onclick={() => choose(card)}
         >
+          <CardFace {card} small />
+          {#if !eligible.has(card.id)}<span class="card-lock" aria-hidden="true"
+              >🔒</span
+            >{/if}
+        </button>
       {:else}
         <CardFace {card} small />
       {/if}
@@ -196,6 +203,13 @@
         </div>
       {/each}
     </section>
+    <BoardReference
+      owned={{
+        nobles: view.players.nobles.ownedCards,
+        knaves: view.players.knaves.ownedCards,
+      }}
+      trash={view.trash}
+    />
     <section class="table" aria-labelledby="round-title">
       <h2 id="round-title">Round {view.round}</h2>
       {#if view.result}
@@ -307,25 +321,17 @@
               ? 'card'
               : 'cards'}
           </h3>
-          <p>Choose from the loser’s original-color cards.</p>
+          <p>Steal a {human === 'nobles' ? 'black' : 'red'} card</p>
           {@render cardRow(view.roundEnd?.revealed ?? [], (card) =>
             send({ type: 'steal', player: human, card: card.id }),
           )}
         {:else if phase === 'trash'}
           <h3>Trash one card</h3>
-          <p>
-            {eligible.size
-              ? 'Choose an original-color card to remove permanently.'
-              : 'Your deck has no eligible cards to trash.'}
-          </p>
-          {#if eligible.size}
-            {@render cardRow(
-              [...view.hand, ...view.players[human].discard].filter((card) =>
-                eligible.has(card.id),
-              ),
-              (card) => send({ type: 'trash', player: human, card: card.id }),
-            )}
-          {/if}
+          <p>Choose a card to trash permanently</p>
+          {@render cardRow(
+            [...view.hand, ...view.players[human].discard],
+            (card) => send({ type: 'trash', player: human, card: card.id }),
+          )}
           <button
             class="secondary"
             onclick={() => send({ type: 'trash', player: human, card: null })}
@@ -516,7 +522,18 @@
   .black {
     background: #232329;
   }
+  .card-choice:disabled {
+    filter: grayscale(1);
+    opacity: 0.55;
+  }
+  .card-lock {
+    position: absolute;
+    bottom: 0.05rem;
+    right: 0.15rem;
+    font-size: 0.7rem;
+  }
   .card-choice {
+    position: relative;
     padding: 0;
     min-height: 0;
     background: transparent;

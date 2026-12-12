@@ -7,7 +7,6 @@ import {
   selectBestHand,
   shuffle,
   showdownOrder,
-  suits,
 } from '@pirate-poker/engine';
 import type { Card, GameAction, getPlayerView } from '@pirate-poker/engine';
 
@@ -42,15 +41,17 @@ function heuristic(view: PlayerView, seed: number): BotDecision {
     };
   } else if (view.turn.phase === 'swap') {
     const best = selectBestHand(hand);
-    const suited = suits
-      .map((suit) => hand.filter((card) => card.suit === suit))
-      .reduce((a, b) => (a.length >= b.length ? a : b));
-    const suggested =
+    const madeHand =
       showdownOrder.indexOf(best.category) <=
         showdownOrder.indexOf('straight') ||
-      (standing && compareShowdownHands(best, standing.hand) > 0)
-        ? hand.filter((card) => best.selectedIds.includes(card.id))
-        : suited;
+      (standing && compareShowdownHands(best, standing.hand) > 0);
+    const suggested = madeHand
+      ? hand.filter((card) => best.selectedIds.includes(card.id))
+      : hand.filter((card) =>
+          hand.some(
+            (other) => card.id !== other.id && card.rank === other.rank,
+          ),
+        );
     const keep =
       own.captures >= captureTarget && captures.length >= 2
         ? captures
@@ -72,7 +73,7 @@ function heuristic(view: PlayerView, seed: number): BotDecision {
     const best = ordered[0]!;
     const opening =
       !standing &&
-      showdownOrder.indexOf(best.category) <= showdownOrder.indexOf('flush')
+      showdownOrder.indexOf(best.category) <= showdownOrder.indexOf('straight')
         ? ordered
             .filter((candidate) => candidate.category === best.category)
             .at(-1)

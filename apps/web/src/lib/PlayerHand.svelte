@@ -161,6 +161,8 @@
         aria-label={cardDisplay(card).label}
         aria-pressed={selection.includes(card.id)}
         data-hand-card={card.id}
+        style:--fan={index - (visibleCards.length - 1) / 2}
+        style:--fan-depth={Math.abs(index - (visibleCards.length - 1) / 2)}
         disabled={busy}
         class:in-flight={hidden.includes(card.id)}
         class:dragging={drag?.active && drag.card.id === card.id}
@@ -199,6 +201,7 @@
     grid-template-columns: repeat(7, minmax(0, 4.35rem));
     gap: clamp(0.2rem, 1vw, 0.38rem);
     margin: 0.5rem 0 0.8rem;
+    padding-block: clamp(1.15rem, 4vw, 2rem) 0.35rem;
     touch-action: none;
     user-select: none;
     -webkit-touch-callout: none;
@@ -212,8 +215,12 @@
     border-radius: 0.4rem;
     background: transparent;
     cursor: grab;
+    rotate: calc(var(--fan) * 2deg);
+    transform-origin: center bottom;
+    translate: 0 calc(var(--fan-depth) * 2px);
     transition:
       transform 140ms ease,
+      translate 140ms ease,
       box-shadow 140ms ease;
   }
 
@@ -258,8 +265,7 @@
     outline-offset: 3px;
   }
   button[aria-pressed='true'] {
-    outline: 2px solid #efca78;
-    outline-offset: 2px;
+    translate: 0 -33%;
   }
   button.dragging {
     opacity: 0.25;
@@ -267,9 +273,9 @@
 
   .drag-card {
     position: absolute;
-    top: 0;
+    top: clamp(1.15rem, 4vw, 2rem);
     left: 0;
-    z-index: 1;
+    z-index: 2;
     pointer-events: none;
     border-radius: 0.4rem;
     box-shadow: 0 5px 12px #0b141090;

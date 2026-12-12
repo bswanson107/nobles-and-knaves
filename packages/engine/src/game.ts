@@ -1,6 +1,11 @@
 import { cardColor, createStandardDeck } from './cards.js';
 import type { Card, CardId } from './cards.js';
-import { compareShowdownHands, evaluateHand, fiveCardHands } from './hands.js';
+import {
+  compareShowdownHands,
+  evaluateHand,
+  fiveCardHands,
+  selectBestHand,
+} from './hands.js';
 import type { EvaluatedHand } from './hands.js';
 import { shuffle } from './shuffle.js';
 
@@ -238,7 +243,16 @@ function swap(
   const captures = updated.zones[player].hand.filter((card) =>
     isCapture(card, player),
   );
-  if (captures.length < captureTarget) return updated;
+  if (captures.length < captureTarget) {
+    const standing = state.standing?.hand;
+    return standing &&
+      compareShowdownHands(
+        selectBestHand(updated.zones[player].hand),
+        standing,
+      ) <= 0
+      ? loseRound(updated, player, 'failed-challenge')
+      : updated;
+  }
   const cards = captures.slice(0, captureTarget);
   return {
     ...updated,
@@ -375,6 +389,7 @@ export function getPlayerView(state: GameState, player: Player) {
     const cards = owned(zones);
     return {
       deckSize: cards.length,
+      ownedCards: cards.sort((a, b) => a.id.localeCompare(b.id)),
       drawCount: zones.draw.length,
       discard: zones.discard,
       captures: cards.filter((card) => isCapture(card, owner)).length,

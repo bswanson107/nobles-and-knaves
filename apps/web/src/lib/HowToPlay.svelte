@@ -20,8 +20,10 @@
       back to the other crew.
     </li>
     <li>
-      Fold and the winner steals one card. Show a tied or weaker hand and the
-      winner steals two. The loser then may trash one card.
+      Fold and the winner steals one card. Fail to beat the standing hand and
+      the winner steals two. The app ends a challenge as soon as your swapped
+      hand has no winning five-card combination. The loser may then trash one
+      card.
     </li>
     <li>
       Steal original-color cards from the loser’s final hand. Trash one of your
@@ -45,7 +47,8 @@
   </ol>
   <p>
     Use standard poker tiebreakers. The ace can be low in A–2–3–4–5 or high in
-    10–J–Q–K–A.
+    10–J–Q–K–A. Five cards of one suit only earn a suit-based rank when they
+    form a straight flush.
   </p>
 </details>
 

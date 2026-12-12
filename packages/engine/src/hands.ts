@@ -5,7 +5,6 @@ export const showdownOrder = [
   'four-of-a-kind',
   'full-house',
   'straight',
-  'flush',
   'three-of-a-kind',
   'two-pair',
   'one-pair',
@@ -59,7 +58,6 @@ function classify(cards: readonly Card[]): EvaluatedHand {
     return result('straight-flush', [straightHigh]);
   if (pattern === '41') return result('four-of-a-kind', groupedRanks);
   if (pattern === '32') return result('full-house', groupedRanks);
-  if (flush) return result('flush', ranks);
   if (straightHigh > 0) return result('straight', [straightHigh]);
   if (pattern === '311') return result('three-of-a-kind', groupedRanks);
   if (pattern === '221') return result('two-pair', groupedRanks);

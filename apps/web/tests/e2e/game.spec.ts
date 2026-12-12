@@ -48,21 +48,37 @@ test('folding against the bot transfers one card and offers trash', async ({
   await expect(
     page.getByRole('region', { name: 'Scoreboard' }).getByText('1 captured'),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Skip trash' }).click();
+  await expect(
+    page.getByText('Choose a card to trash permanently'),
+  ).toBeVisible();
+  await page.locator('button.card-choice:enabled').first().click();
   await expect(page.getByRole('heading', { name: 'Round 2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Deck inventory' }).click();
+  const inventory = page.getByRole('dialog', { name: 'Deck inventory' });
+  await expect(inventory.getByRole('img')).toHaveCount(52);
+  await expect(
+    inventory.getByRole('region', { name: 'Redbeards' }).getByRole('img'),
+  ).toHaveCount(24);
+  await expect(
+    inventory.getByRole('region', { name: 'Blackbeards' }).getByRole('img'),
+  ).toHaveCount(27);
+  await expect(
+    inventory.getByRole('region', { name: 'Trashed cards' }).getByRole('img'),
+  ).toHaveCount(1);
 });
 
-test('committing exposes one swap and failing the challenge transfers two cards', async ({
+test('an unbeatable challenge ends after the swap and transfers two cards', async ({
   page,
 }) => {
-  await page.goto('./?seed=42');
+  await page.goto('./?seed=1');
   await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   await page.getByRole('button', { name: 'Play · risk 2 cards' }).click();
   const hand = page.getByRole('group', { name: 'Your cards' });
   await hand.getByRole('button').first().click();
   await page.getByRole('button', { name: 'Swap 1' }).click();
-  for (let i = 0; i < 5; i++) await hand.getByRole('button').nth(i).click();
-  await page.getByRole('button', { name: 'Show five cards' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Show five cards' }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole('heading', { name: 'Trash one card' }),
   ).toBeVisible();
@@ -74,7 +90,7 @@ test('committing exposes one swap and failing the challenge transfers two cards'
 test('finishes a seeded game when the bot shows five captures', async ({
   page,
 }) => {
-  await page.goto('./?seed=98');
+  await page.goto('./?seed=1');
   await page.getByRole('button', { name: 'Play as Redbeards' }).click();
   const table = page.getByRole('region', { name: /^Round \d+$/ });
   const cards = table
@@ -102,7 +118,7 @@ test('finishes a seeded game when the bot shows five captures', async ({
     ) {
       await table.getByRole('button', { name: 'Fold · lose 1 card' }).click();
     } else {
-      await table.locator('button.card-choice').first().click();
+      await table.locator('button.card-choice:enabled').first().click();
     }
   }
   await expect(victory).toBeVisible();
@@ -111,4 +127,32 @@ test('finishes a seeded game when the bot shows five captures', async ({
   );
   await table.getByRole('button', { name: 'Play again' }).click();
   await expect(page.getByRole('heading', { name: 'Round 1' })).toBeVisible();
+});
+
+test('board references show eight ranked examples and all 52 cards in suit order', async ({
+  page,
+}) => {
+  await page.goto('./?seed=1');
+  await page.getByRole('button', { name: 'Play as Blackbeards' }).click();
+  await page.getByRole('button', { name: 'Hand Rankings' }).click();
+  const rankings = page.getByRole('dialog', { name: 'Hand Rankings' });
+  await expect(rankings.getByRole('listitem')).toHaveCount(8);
+  await expect(rankings.getByRole('listitem').first()).toContainText(
+    'Straight flush',
+  );
+  await expect(rankings.getByRole('img')).toHaveCount(40);
+  await rankings.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Deck inventory' }).click();
+  const inventory = page.getByRole('dialog', { name: 'Deck inventory' });
+  await expect(inventory.getByRole('img')).toHaveCount(52);
+  const redbeards = inventory.getByRole('region', { name: 'Redbeards' });
+  await expect(redbeards.getByRole('img').first()).toHaveAccessibleName(
+    'Ace of hearts',
+  );
+  await expect(redbeards.getByRole('img').nth(1)).toHaveAccessibleName(
+    '2 of hearts',
+  );
+  await expect(
+    inventory.getByRole('region', { name: 'Trashed cards' }),
+  ).toContainText('None');
 });

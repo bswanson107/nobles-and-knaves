@@ -13,9 +13,7 @@
   role="img"
   aria-label={face.label}
 >
-  <span class="corner" aria-hidden="true"
-    >{face.rank}<span>{face.suit}</span></span
-  >
+  <span class="corner" aria-hidden="true">{face.rank}</span>
   <span class="suit" aria-hidden="true">{face.suit}</span>
 </span>
 
@@ -47,12 +45,8 @@
     justify-items: center;
   }
 
-  .corner span {
-    font-size: 0.82em;
-  }
   .suit {
     place-self: center;
-    margin-top: 0.5rem;
     font-size: clamp(1.2rem, 4.4vw, 2.4rem);
   }
 
@@ -68,12 +62,7 @@
       top: 0.22rem;
     }
 
-    .corner span {
-      display: none;
-    }
-
     .suit {
-      margin-top: 0;
       font-size: var(--card-suit-size, 1.15rem);
     }
 
