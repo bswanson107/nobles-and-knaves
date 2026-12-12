@@ -55,16 +55,50 @@ function playGame(options: SimulationOptions, index: number) {
     seeds[player] = decision.seed;
     state = applyAction(state, decision.action);
   }
-  const outcome =
-    state.result === null ? 'round-cap' : (state.result.winner ?? 'draw');
+  const view = getPlayerView(state, 'nobles');
+  const ends = state.history.filter((event) => event.type === 'round-end');
+  const firstFive = { nobles: 0, knaves: 0 };
+  const captureCounts = { nobles: 0, knaves: 0 };
+  let round = 0;
+  let leadChanges = 0;
+  let firstResponseFolds = 0;
+  let exchangedLead = false;
+  for (const event of state.history) {
+    if (event.type === 'round') {
+      round = event.round;
+      exchangedLead = false;
+    }
+    if (event.type === 'show' && event.takesLead) {
+      leadChanges++;
+      exchangedLead = true;
+    }
+    if (
+      event.type === 'round-end' &&
+      event.end.reason === 'fold' &&
+      !exchangedLead
+    )
+      firstResponseFolds++;
+    if (event.type === 'steal' && ++captureCounts[event.player] === 5)
+      firstFive[event.player] = round;
+  }
+  const outcome = state.result?.winner ?? 'round-cap';
   return {
     game: index + 1,
     seed,
     swapped,
     matchup,
     outcome,
-    rounds: state.showdown?.round ?? 0,
-    scores: state.scores,
+    rounds: Math.min(state.round, options.roundCap),
+    captures: {
+      nobles: view.players.nobles.captures,
+      knaves: view.players.knaves.captures,
+    },
+    folds: ends.filter((event) => event.end.reason === 'fold').length,
+    leadChanges,
+    firstResponseFolds,
+    roundsFromFive: state.result
+      ? state.round - firstFive[state.result.winner]
+      : null,
   } as const;
 }
 
@@ -83,7 +117,7 @@ export function simulate(options: SimulationOptions) {
   const results = Array.from({ length: options.games }, (_, index) =>
     playGame(options, index),
   );
-  const outcomes = { nobles: 0, knaves: 0, draw: 0, 'round-cap': 0 };
+  const outcomes = { nobles: 0, knaves: 0, 'round-cap': 0 };
   for (const result of results) outcomes[result.outcome]++;
   return { ...options, config, outcomes, results };
 }
@@ -92,7 +126,19 @@ export function resultsCsv(
   results: ReturnType<typeof simulate>['results'],
 ): string {
   const rows = results.map(
-    ({ game, seed, swapped, matchup, outcome, rounds, scores }) =>
+    ({
+      game,
+      seed,
+      swapped,
+      matchup,
+      outcome,
+      rounds,
+      captures,
+      folds,
+      leadChanges,
+      firstResponseFolds,
+      roundsFromFive,
+    }) =>
       [
         game,
         seed,
@@ -101,12 +147,16 @@ export function resultsCsv(
         matchup.knaves,
         outcome,
         rounds,
-        scores.nobles,
-        scores.knaves,
+        captures.nobles,
+        captures.knaves,
+        folds,
+        leadChanges,
+        firstResponseFolds,
+        roundsFromFive,
       ].join(','),
   );
   return [
-    'game,seed,swapped,nobles_bot,knaves_bot,outcome,rounds,nobles_vp,knaves_vp',
+    'game,seed,swapped,nobles_bot,knaves_bot,outcome,rounds,nobles_captures,knaves_captures,folds,lead_changes,first_response_folds,rounds_from_five',
     ...rows,
     '',
   ].join('\n');

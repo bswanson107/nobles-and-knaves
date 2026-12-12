@@ -1,12 +1,12 @@
 # Pirate Poker
 
-A two-player deck-building poker game played with one standard 52-card deck. Redbeards begin with red cards; Blackbeards begin with black cards. Win showdowns to capture cards, lose showdowns to refine your deck, and construct scoring hands to win the game.
+A two-player deck-building poker game played with one standard 52-card deck. Redbeards begin with red cards; Blackbeards begin with black cards. Climb the showdown ladder to capture cards and win by showing five captures.
 
 The project is digital-first to enable reproducible automated balance testing before physical tabletop playtesting.
 
 ## Documentation
 
-- [Rules v0.3](docs/RULES.md): authoritative gameplay specification.
+- [Rules v0.4](docs/RULES.md): authoritative gameplay specification.
 - [Design](docs/DESIGN.md): design goals and balance hypotheses.
 - [Architecture](docs/ARCHITECTURE.md): proposed implementation structure.
 - [Agent instructions](AGENTS.md): repository-wide engineering requirements.
@@ -70,8 +70,8 @@ cards based on its visible hand and makes simple rank-based theft and trash choi
 The 500-round cap is a simulation limit. Reports count capped games separately
 from terminal draws and faction wins. Use `--redbeards` and `--blackbeards` to choose strategies. The original
 `--nobles` and `--knaves` flags are accepted as aliases, and JSON and CSV retain
-their original faction keys for report compatibility. See `pnpm simulate --help` for matchup,
-cap, and experimental rule options.
+the original faction IDs in their capture totals. Reports include folds, first-response folds, lead changes, and rounds from the fifth capture to victory. See `pnpm simulate --help` for matchup,
+cap, and experimental deck-size options.
 
 ## Development and playtesting workflow
 

@@ -1,62 +1,21 @@
 import type { Card, CardId } from './cards.js';
 
-const selectionOrder = [
+export const showdownOrder = [
+  'straight-flush',
   'four-of-a-kind',
   'full-house',
-  'three-of-a-kind',
-  'straight-flush',
-  'flush',
   'straight',
+  'flush',
+  'three-of-a-kind',
   'two-pair',
   'one-pair',
   'high-card',
 ] as const;
 
-export type HandCategory = (typeof selectionOrder)[number];
-
-export const showdownOrder: readonly HandCategory[] = [
-  'straight-flush',
-  'flush',
-  'straight',
-  'two-pair',
-  'one-pair',
-  'high-card',
-  'three-of-a-kind',
-  'full-house',
-  'four-of-a-kind',
-];
-
-export const handPoints: Readonly<Record<HandCategory, number>> = {
-  'straight-flush': 0,
-  flush: 0,
-  straight: 0,
-  'two-pair': 0,
-  'one-pair': 0,
-  'high-card': 0,
-  'three-of-a-kind': 1,
-  'full-house': 2,
-  'four-of-a-kind': 3,
-};
-
-const straightOrder = [
-  '14,13,12,11,10',
-  '14,13,12,11,2',
-  '14,13,12,3,2',
-  '14,13,4,3,2',
-  '14,5,4,3,2',
-  '13,12,11,10,9',
-  '12,11,10,9,8',
-  '11,10,9,8,7',
-  '10,9,8,7,6',
-  '9,8,7,6,5',
-  '8,7,6,5,4',
-  '7,6,5,4,3',
-  '6,5,4,3,2',
-];
+export type HandCategory = (typeof showdownOrder)[number];
 
 export interface EvaluatedHand {
   readonly category: HandCategory;
-  readonly vp: number;
   readonly tiebreak: readonly number[];
   readonly selectedIds: readonly CardId[];
 }
@@ -81,23 +40,27 @@ function classify(cards: readonly Card[]): EvaluatedHand {
   const pattern = groups.map(([, count]) => count).join('');
   const groupedRanks = groups.map(([rank]) => rank);
   const flush = cards.every((card) => card.suit === cards[0]!.suit);
-  const straightIndex = straightOrder.indexOf(ranks.join(','));
-  const straightStrength = straightOrder.length - straightIndex;
+  const straightHigh =
+    ranks.join(',') === '14,5,4,3,2'
+      ? 5
+      : ranks.every((rank, index) => rank === ranks[0]! - index)
+        ? ranks[0]!
+        : 0;
   const selectedIds = cards.map((card) => card.id).sort();
 
   function result(
     category: HandCategory,
     tiebreak: readonly number[],
   ): EvaluatedHand {
-    return { category, tiebreak, vp: handPoints[category], selectedIds };
+    return { category, tiebreak, selectedIds };
   }
 
-  if (straightIndex >= 0 && flush)
-    return result('straight-flush', [straightStrength]);
+  if (straightHigh > 0 && flush)
+    return result('straight-flush', [straightHigh]);
   if (pattern === '41') return result('four-of-a-kind', groupedRanks);
   if (pattern === '32') return result('full-house', groupedRanks);
   if (flush) return result('flush', ranks);
-  if (straightIndex >= 0) return result('straight', [straightStrength]);
+  if (straightHigh > 0) return result('straight', [straightHigh]);
   if (pattern === '311') return result('three-of-a-kind', groupedRanks);
   if (pattern === '221') return result('two-pair', groupedRanks);
   if (pattern === '2111') return result('one-pair', groupedRanks);
@@ -132,25 +95,25 @@ export function compareShowdownHands(
   return compare(a, b, showdownOrder);
 }
 
-export function selectMandatoryHand(cards: readonly Card[]): EvaluatedHand {
+export function selectBestHand(cards: readonly Card[]): EvaluatedHand {
   validateCards(cards, 7);
-  const ordered = [...cards].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  return fiveCardHands(cards).reduce((best, candidate) =>
+    compareShowdownHands(candidate, best) > 0 ? candidate : best,
   );
-  let best: EvaluatedHand | undefined;
-  for (let first = 0; first < ordered.length - 1; first++) {
-    for (let second = first + 1; second < ordered.length; second++) {
-      const hand = classify(
-        ordered.filter((_, index) => index !== first && index !== second),
-      );
-      const strength = best ? compare(hand, best, selectionOrder) : 1;
-      if (
-        strength > 0 ||
-        (strength === 0 && hand.selectedIds.join() < best!.selectedIds.join())
-      ) {
-        best = hand;
-      }
-    }
-  }
-  return best!;
+}
+
+export function fiveCardHands(cards: readonly Card[]): EvaluatedHand[] {
+  validateCards(cards, 7);
+  const ordered = [...cards].sort((a, b) => a.id.localeCompare(b.id));
+  return ordered.flatMap((_, first) =>
+    ordered
+      .slice(first + 1)
+      .map((_, offset) =>
+        classify(
+          ordered.filter(
+            (_, index) => index !== first && index !== first + offset + 1,
+          ),
+        ),
+      ),
+  );
 }

@@ -12,8 +12,6 @@ const help = `Usage: pnpm simulate [options]
   --redbeards <strategy>      Redbeards bot (default heuristic-v1)
   --blackbeards <strategy>    Blackbeards bot (default random-v1)
   --paired                    Swap factions on alternating games with the same deal seed
-  --target-vp <count>          Experimental VP target
-  --discard-turns <count>     Experimental discard opportunities per player
   --minimum-deck-size <count> Experimental minimum owned deck size
   --csv <path>                Write per-game CSV results
   --help                      Show this help
@@ -50,8 +48,6 @@ try {
       nobles: { type: 'string' },
       knaves: { type: 'string' },
       paired: { type: 'boolean', default: false },
-      'target-vp': { type: 'string' },
-      'discard-turns': { type: 'string' },
       'minimum-deck-size': { type: 'string' },
       csv: { type: 'string' },
       help: { type: 'boolean' },
@@ -70,12 +66,6 @@ try {
       },
       paired: values.paired,
       config: {
-        ...(values['target-vp'] !== undefined
-          ? { targetVp: integer(values['target-vp']) }
-          : {}),
-        ...(values['discard-turns'] !== undefined
-          ? { discardTurns: integer(values['discard-turns']) }
-          : {}),
         ...(values['minimum-deck-size'] !== undefined
           ? { minimumDeckSize: integer(values['minimum-deck-size']) }
           : {}),

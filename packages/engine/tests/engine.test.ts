@@ -4,7 +4,7 @@ import {
   compareShowdownHands,
   createStandardDeck,
   evaluateHand,
-  selectMandatoryHand,
+  selectBestHand,
   shuffle,
 } from '../src/index.js';
 import type { CardId } from '../src/index.js';
@@ -39,23 +39,14 @@ describe('standard deck and shuffle', () => {
 
 describe('five-card evaluation', () => {
   const straights = [
-    [10, 11, 12, 13, 14],
-    [11, 12, 13, 14, 2],
-    [12, 13, 14, 2, 3],
-    [13, 14, 2, 3, 4],
     [14, 2, 3, 4, 5],
-    [9, 10, 11, 12, 13],
-    [8, 9, 10, 11, 12],
-    [7, 8, 9, 10, 11],
-    [6, 7, 8, 9, 10],
-    [5, 6, 7, 8, 9],
-    [4, 5, 6, 7, 8],
-    [3, 4, 5, 6, 7],
-    [2, 3, 4, 5, 6],
+    ...Array.from({ length: 9 }, (_, i) =>
+      Array.from({ length: 5 }, (_, j) => i + j + 2),
+    ),
   ];
-
-  for (const [index, ranks] of straights.entries()) {
-    it(`ranks straight and straight flush ${index + 1}`, () => {
+  it.each(straights.map((ranks, i) => [i + 5, ranks] as const))(
+    'uses %i-high for a straight and straight flush',
+    (high, ranks) => {
       for (const flush of [false, true]) {
         const hand = evaluateHand(
           cards(
@@ -66,107 +57,88 @@ describe('five-card evaluation', () => {
           ),
         );
         expect(hand.category).toBe(flush ? 'straight-flush' : 'straight');
-        expect(hand.tiebreak).toEqual([13 - index]);
-        expect(hand.vp).toBe(0);
+        expect(hand.tiebreak).toEqual([high]);
       }
-    });
-  }
+    },
+  );
+  it('rejects circular wraps and ranks a straight above a flush', () => {
+    const wrap = evaluateHand(
+      cards('clubs-13', 'clubs-14', 'spades-2', 'clubs-3', 'clubs-4'),
+    );
+    const flush = evaluateHand(
+      cards('clubs-2', 'clubs-4', 'clubs-7', 'clubs-9', 'clubs-14'),
+    );
+    const straight = evaluateHand(
+      cards('hearts-2', 'clubs-3', 'clubs-4', 'clubs-5', 'clubs-6'),
+    );
+    expect(wrap.category).toBe('high-card');
+    expect(compareShowdownHands(straight, flush)).toBe(1);
+  });
 
   it.each([
     [
       'four-of-a-kind',
-      3,
       [9, 14],
       cards('clubs-9', 'diamonds-9', 'hearts-9', 'spades-9', 'hearts-14'),
     ],
     [
       'full-house',
-      2,
       [9, 14],
       cards('clubs-9', 'diamonds-9', 'hearts-9', 'spades-14', 'hearts-14'),
     ],
     [
       'three-of-a-kind',
-      1,
       [9, 14, 5],
       cards('clubs-9', 'diamonds-9', 'hearts-9', 'spades-5', 'hearts-14'),
     ],
     [
       'two-pair',
-      0,
       [14, 9, 5],
       cards('clubs-9', 'diamonds-9', 'hearts-14', 'spades-14', 'hearts-5'),
     ],
     [
       'one-pair',
-      0,
       [9, 14, 12, 5],
       cards('clubs-9', 'diamonds-9', 'hearts-14', 'spades-12', 'hearts-5'),
     ],
     [
       'flush',
-      0,
       [14, 13, 12, 4, 2],
       cards('hearts-14', 'hearts-13', 'hearts-12', 'hearts-4', 'hearts-2'),
     ],
     [
       'high-card',
-      0,
       [14, 13, 12, 4, 2],
       cards('hearts-14', 'hearts-13', 'hearts-12', 'diamonds-4', 'hearts-2'),
     ],
   ] as const)(
     'classifies %s and assigns VP and tiebreakers',
-    (category, vp, tiebreak, hand) => {
-      expect(evaluateHand(hand)).toMatchObject({ category, vp, tiebreak });
+    (category, tiebreak, hand) => {
+      expect(evaluateHand(hand)).toMatchObject({ category, tiebreak });
     },
   );
 
   it('rejects wrong sizes and duplicate cards', () => {
     expect(() => evaluateHand(deck.slice(0, 4))).toThrow(RangeError);
     expect(() => evaluateHand(Array(5).fill(deck[0]))).toThrow(RangeError);
-    expect(() => selectMandatoryHand(deck.slice(0, 8))).toThrow(RangeError);
+    expect(() => selectBestHand(deck.slice(0, 8))).toThrow(RangeError);
   });
 });
 
-describe('mandatory selection and showdown', () => {
-  it('selects a scoring hand over an available straight flush', () => {
-    const hand = cards(
-      'hearts-10',
-      'hearts-11',
-      'hearts-12',
-      'hearts-13',
-      'hearts-14',
-      'clubs-14',
-      'spades-14',
-    );
-    expect(selectMandatoryHand(hand)).toMatchObject({
-      category: 'three-of-a-kind',
-      vp: 1,
-      tiebreak: [14, 13, 12],
-    });
-    expect(selectMandatoryHand([...hand].reverse())).toEqual(
-      selectMandatoryHand(hand),
-    );
-  });
-
-  it('selects quads over a full house but ranks them lower at showdown', () => {
-    const quads = selectMandatoryHand(
+describe('best-hand advice and showdown', () => {
+  it('selects a straight flush over an available lower category', () => {
+    const hand = selectBestHand(
       cards(
         'clubs-2',
-        'diamonds-2',
-        'hearts-2',
-        'spades-2',
         'clubs-3',
-        'diamonds-3',
-        'hearts-3',
+        'clubs-4',
+        'clubs-5',
+        'clubs-6',
+        'spades-6',
+        'hearts-6',
       ),
     );
-    const fullHouse = evaluateHand(
-      cards('clubs-4', 'diamonds-4', 'hearts-4', 'clubs-5', 'diamonds-5'),
-    );
-    expect(quads.category).toBe('four-of-a-kind');
-    expect(compareShowdownHands(quads, fullHouse)).toBe(-1);
+    expect(hand.category).toBe('straight-flush');
   });
 
   it('compares kickers and ignores suits', () => {

@@ -10,11 +10,11 @@ Read docs/RULES.md, docs/DESIGN.md and docs/ARCHITECTURE.md before implementatio
 - Expose sanitized player views to bots and human clients; never expose opponent hands or draw order before permitted revelation. Bots may reason from public history but may not inspect hidden state or RNG state.
 - Validate actions in the engine. Illegal actions must not mutate state or consume randomness.
 - Preserve card identity and conservation: each of 52 cards occupies exactly one valid zone, including permanent trash. Ownership changes only through stealing or trashing.
-- Separate hand selection priority from showdown comparison. Enumerate all 21 five-card subsets of seven cards; use exact category classification and standard within-category kickers with the specified circular straight ordering.
+- Evaluate the five cards the player submits. Enumerate all 21 five-card subsets when advising a bot. Use exact category classification, the ruleset hand order and standard poker tiebreakers.
 - Make numerical balance settings configurable with validated defaults. Do not assume all arbitrary combinations of settings are valid.
 - Use seeded randomness, stable iteration order, serializable state and reproducible action logs. No Math.random in engine or bots.
 - Test every rule, edge case and invariant; include regression tests for bugs. Never weaken tests just to pass CI.
-- Report stalled games, exact terminal draws and simulation round-limit truncations separately. A simulation limit is not a physical game rule.
+- Report stalled games and simulation round-limit truncations separately. A simulation limit is not a physical game rule.
 - Do not add authentication, database, remote multiplayer, external AI calls, paid services or unnecessary infrastructure without approval.
 
 ## Workflow

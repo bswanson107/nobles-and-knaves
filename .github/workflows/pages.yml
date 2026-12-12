@@ -48,3 +48,17 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Verify the published build
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --max-time 10 "${SITE_URL%/}/_app/version.json?sha=$GITHUB_SHA" |
+              jq -e --arg sha "$GITHUB_SHA" '.version == $sha' &&
+              curl -fsSL --max-time 10 "${SITE_URL%/}/?sha=$GITHUB_SHA" |
+                grep -F '<title>Pirate Poker</title>' > /dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

@@ -20,7 +20,7 @@ describe('baseline bots', () => {
     for (const bot of Object.values(strategies)) {
       const result = bot(view, 42);
       expect(result).toEqual(bot(view, 42));
-      expect(view.actions).toContain(result.action);
+      expect(view.actions).toContainEqual(result.action);
       expect(() => bot(getPlayerView(game, 'nobles'), 42)).toThrow(RangeError);
     }
   });
@@ -44,16 +44,14 @@ describe('simulator', () => {
     expect(resultsCsv(report.results).trim().split('\n')).toHaveLength(5);
   });
 
-  it('distinguishes capping after a full round from terminal draws', () => {
+  it('distinguishes capping after a full round from capture wins', () => {
     const report = simulate({
       ...defaults,
       roundCap: 1,
-      config: { targetVp: 100 },
     });
     expect(report.outcomes).toEqual({
       nobles: 0,
       knaves: 0,
-      draw: 0,
       'round-cap': 4,
     });
     expect(report.results.every(({ rounds }) => rounds === 1)).toBe(true);

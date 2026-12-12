@@ -1,82 +1,77 @@
 import { cardColor, createStandardDeck } from './cards.js';
 import type { Card, CardId } from './cards.js';
-import { compareShowdownHands, selectMandatoryHand } from './hands.js';
+import { compareShowdownHands, evaluateHand, fiveCardHands } from './hands.js';
 import type { EvaluatedHand } from './hands.js';
 import { shuffle } from './shuffle.js';
 
 export const players = ['nobles', 'knaves'] as const;
 export type Player = (typeof players)[number];
 type ByPlayer<T> = Readonly<Record<Player, T>>;
-
 const handSize = 7;
+export const captureTarget = 5;
 
 export interface GameConfig {
-  readonly targetVp: number;
-  readonly discardTurns: number;
   readonly minimumDeckSize: number;
 }
-
 export const defaultGameConfig: GameConfig = Object.freeze({
-  targetVp: 3,
-  discardTurns: 2,
   minimumDeckSize: 7,
 });
 
-export interface PlayerZones {
+interface PlayerZones {
   readonly hand: readonly Card[];
   readonly draw: readonly Card[];
   readonly discard: readonly Card[];
   readonly captured: readonly Card[];
 }
-
 export type GameAction =
+  | { readonly type: 'play' | 'fold'; readonly player: Player }
   | {
-      readonly type: 'discard';
+      readonly type: 'swap' | 'show';
       readonly player: Player;
       readonly cards: readonly CardId[];
     }
+  | { readonly type: 'steal'; readonly player: Player; readonly card: CardId }
   | {
-      readonly type: 'steal' | 'trash';
+      readonly type: 'trash';
       readonly player: Player;
       readonly card: CardId | null;
     };
 
-export interface Showdown {
-  readonly round: number;
-  readonly revealed: ByPlayer<readonly Card[]>;
-  readonly selected: ByPlayer<EvaluatedHand>;
-  readonly winner: Player | null;
+type Phase = 'challenge' | 'swap' | 'show' | 'steal' | 'trash';
+type Turn =
+  | { readonly phase: Phase; readonly active: Player }
+  | { readonly phase: 'finished'; readonly active: null };
+
+interface ShownHand {
+  readonly player: Player;
+  readonly cards: readonly Card[];
+  readonly hand: EvaluatedHand;
 }
-
-export type GameResult = { readonly winner: Player | null };
-
-export type PublicEvent =
+interface RoundEnd {
+  readonly winner: Player;
+  readonly loser: Player;
+  readonly reason: 'fold' | 'failed-challenge';
+  readonly revealed: readonly Card[];
+}
+type PublicEvent =
   | { readonly type: 'round'; readonly round: number; readonly starter: Player }
   | {
-      readonly type: 'discard';
-      readonly player: Player;
-      readonly cards: readonly Card[];
+      readonly type: 'show';
+      readonly shown: ShownHand;
+      readonly takesLead: boolean;
     }
+  | { readonly type: 'swap'; readonly player: Player; readonly count: number }
+  | { readonly type: 'round-end'; readonly end: RoundEnd }
   | {
       readonly type: 'steal' | 'trash';
       readonly player: Player;
-      readonly card: Card | null;
+      readonly card: Card;
     }
   | {
-      readonly type: 'showdown';
-      readonly showdown: Showdown;
-      readonly scores: ByPlayer<number>;
-    }
-  | { readonly type: 'result'; readonly result: GameResult };
-
-type Turn =
-  | {
-      readonly phase: 'discard';
-      readonly active: Player;
-      readonly turnsTaken: number;
-    }
-  | { readonly phase: 'steal' | 'trash'; readonly active: Player }
-  | { readonly phase: 'finished'; readonly active: null };
+      readonly type: 'capture-win';
+      readonly player: Player;
+      readonly cards: readonly Card[];
+    };
 
 export interface GameState {
   readonly config: GameConfig;
@@ -84,29 +79,28 @@ export interface GameState {
   readonly starter: Player;
   readonly turn: Turn;
   readonly zones: ByPlayer<PlayerZones>;
-  readonly scores: ByPlayer<number>;
   readonly trash: readonly Card[];
   readonly rngState: number;
-  readonly showdown: Showdown | null;
-  readonly result: GameResult | null;
+  readonly standing: ShownHand | null;
+  readonly roundEnd: RoundEnd | null;
+  readonly stealsRemaining: number;
+  readonly result: {
+    readonly winner: Player;
+    readonly cards: readonly Card[];
+  } | null;
   readonly history: readonly PublicEvent[];
 }
 
-function opponent(player: Player): Player {
+export function opponent(player: Player): Player {
   return player === 'nobles' ? 'knaves' : 'nobles';
+}
+
+export function isCapture(card: Card, player: Player): boolean {
+  return cardColor(card) !== (player === 'nobles' ? 'red' : 'black');
 }
 
 function owned(zones: PlayerZones): Card[] {
   return [...zones.hand, ...zones.draw, ...zones.discard, ...zones.captured];
-}
-
-function deckSize(zones: PlayerZones): number {
-  return (
-    zones.hand.length +
-    zones.draw.length +
-    zones.discard.length +
-    zones.captured.length
-  );
 }
 
 function startRound(state: GameState): GameState {
@@ -124,9 +118,12 @@ function startRound(state: GameState): GameState {
     ...state,
     round,
     starter,
-    turn: { phase: 'discard', active: starter, turnsTaken: 0 },
+    turn: { phase: 'swap', active: starter },
     zones: { nobles: deal(nobles.items), knaves: deal(knaves.items) },
     rngState: knaves.state,
+    standing: null,
+    roundEnd: null,
+    stealsRemaining: 0,
     history: [...state.history, { type: 'round', round, starter }],
   };
 }
@@ -137,22 +134,15 @@ export function createGame(
 ): GameState {
   const settings = { ...defaultGameConfig, ...config };
   if (
-    !Number.isSafeInteger(settings.targetVp) ||
-    settings.targetVp < 1 ||
-    !Number.isSafeInteger(settings.discardTurns) ||
-    settings.discardTurns < 1 ||
-    settings.discardTurns > Math.floor(Number.MAX_SAFE_INTEGER / 2) ||
     !Number.isInteger(settings.minimumDeckSize) ||
     settings.minimumDeckSize < handSize ||
     settings.minimumDeckSize > 26
-  ) {
-    throw new RangeError('Invalid game configuration');
-  }
-
+  )
+    throw new RangeError('Invalid minimum deck size');
   const deck = createStandardDeck();
-  const initialZones = (color: 'red' | 'black'): PlayerZones => ({
+  const initial = (player: Player): PlayerZones => ({
     hand: [],
-    draw: deck.filter((card) => cardColor(card) === color),
+    draw: deck.filter((card) => !isCapture(card, player)),
     discard: [],
     captured: [],
   });
@@ -160,241 +150,247 @@ export function createGame(
     config: settings,
     round: 0,
     starter: 'nobles',
-    turn: { phase: 'discard', active: 'knaves', turnsTaken: 0 },
-    zones: { nobles: initialZones('red'), knaves: initialZones('black') },
-    scores: { nobles: 0, knaves: 0 },
+    turn: { phase: 'swap', active: 'knaves' },
+    zones: { nobles: initial('nobles'), knaves: initial('knaves') },
     trash: [],
     rngState: seed,
-    showdown: null,
+    standing: null,
+    roundEnd: null,
+    stealsRemaining: 0,
     result: null,
     history: [],
   });
 }
 
-function modificationCards(
+function eligibleCards(
   state: GameState,
   phase: 'steal' | 'trash',
   player: Player,
-): readonly Card[] {
-  const source = state.zones[phase === 'steal' ? opponent(player) : player];
-  if (deckSize(source) <= state.config.minimumDeckSize) return [];
-  return phase === 'steal' ? source.hand : [...source.hand, ...source.discard];
+): Card[] {
+  const owner = phase === 'steal' ? opponent(player) : player;
+  const zones = state.zones[owner];
+  if (owned(zones).length <= state.config.minimumDeckSize) return [];
+  const source =
+    phase === 'steal' ? zones.hand : [...zones.hand, ...zones.discard];
+  return source.filter((card) => !isCapture(card, owner));
 }
 
-function nextModification(
-  state: GameState,
-  phase: 'steal' | 'trash',
-  winner: Player,
-): GameState {
-  if (phase === 'steal' && modificationCards(state, 'steal', winner).length) {
+function resolvePenalty(state: GameState, winner: Player): GameState {
+  if (state.stealsRemaining > 0 && eligibleCards(state, 'steal', winner).length)
     return { ...state, turn: { phase: 'steal', active: winner } };
-  }
   const loser = opponent(winner);
-  if (modificationCards(state, 'trash', loser).length) {
-    return { ...state, turn: { phase: 'trash', active: loser } };
-  }
-  return startRound(state);
-}
-
-function resolveShowdown(state: GameState): GameState {
-  const revealed = {
-    nobles: state.zones.nobles.hand,
-    knaves: state.zones.knaves.hand,
-  };
-  const selected = {
-    nobles: selectMandatoryHand(revealed.nobles),
-    knaves: selectMandatoryHand(revealed.knaves),
-  };
-  const comparison = compareShowdownHands(selected.nobles, selected.knaves);
-  const winner = comparison === 0 ? null : comparison > 0 ? 'nobles' : 'knaves';
-  const showdown: Showdown = { round: state.round, revealed, selected, winner };
-  const scores = {
-    nobles: state.scores.nobles + selected.nobles.vp,
-    knaves: state.scores.knaves + selected.knaves.vp,
-  };
-  const scored = {
+  return {
     ...state,
-    showdown,
-    scores,
-    history: [
-      ...state.history,
-      { type: 'showdown', showdown, scores } satisfies PublicEvent,
-    ],
+    stealsRemaining: 0,
+    turn: { phase: 'trash', active: loser },
   };
-  const noblesReachedTarget = scores.nobles >= state.config.targetVp;
-  const knavesReachedTarget = scores.knaves >= state.config.targetVp;
-  if (noblesReachedTarget || knavesReachedTarget) {
-    const result: GameResult = {
-      winner:
-        noblesReachedTarget && knavesReachedTarget
-          ? winner
-          : noblesReachedTarget
-            ? 'nobles'
-            : 'knaves',
-    };
-    return {
-      ...scored,
-      result,
-      turn: { phase: 'finished', active: null },
-      history: [...scored.history, { type: 'result', result }],
-    };
-  }
-  return winner === null
-    ? startRound(scored)
-    : nextModification(scored, 'steal', winner);
 }
 
-function discardLimit(zones: PlayerZones): number {
-  return Math.min(zones.hand.length, zones.draw.length);
-}
-
-function applyDiscard(
+function loseRound(
   state: GameState,
-  action: Extract<GameAction, { type: 'discard' }>,
-  turnsTaken: number,
+  loser: Player,
+  reason: RoundEnd['reason'],
 ): GameState {
-  const zones = state.zones[action.player];
-  const ids = new Set(action.cards);
-  const discarded = zones.hand.filter((card) => ids.has(card.id));
+  const winner = opponent(loser);
+  const end = { winner, loser, reason, revealed: state.zones[loser].hand };
+  return resolvePenalty(
+    {
+      ...state,
+      roundEnd: end,
+      stealsRemaining: reason === 'fold' ? 1 : 2,
+      history: [...state.history, { type: 'round-end', end }],
+    },
+    winner,
+  );
+}
+
+function swap(
+  state: GameState,
+  player: Player,
+  ids: readonly CardId[],
+): GameState {
+  const zones = state.zones[player];
+  const selected = new Set(ids);
+  const discarded = zones.hand.filter((card) => selected.has(card.id));
   if (
-    ids.size !== action.cards.length ||
-    discarded.length !== ids.size ||
-    ids.size > discardLimit(zones)
-  ) {
-    throw new RangeError('Invalid discard selection');
-  }
-  const updated = {
+    selected.size !== ids.length ||
+    discarded.length !== ids.length ||
+    ids.length > zones.draw.length
+  )
+    throw new RangeError('Invalid swap selection');
+  const updated: GameState = {
     ...state,
+    turn: { phase: 'show', active: player },
     zones: {
       ...state.zones,
-      [action.player]: {
+      [player]: {
         ...zones,
         hand: [
-          ...zones.hand.filter((card) => !ids.has(card.id)),
-          ...zones.draw.slice(0, ids.size),
+          ...zones.hand.filter((card) => !selected.has(card.id)),
+          ...zones.draw.slice(0, ids.length),
         ],
-        draw: zones.draw.slice(ids.size),
+        draw: zones.draw.slice(ids.length),
         discard: [...zones.discard, ...discarded],
       },
     },
+    history: [...state.history, { type: 'swap', player, count: ids.length }],
+  };
+  const captures = updated.zones[player].hand.filter((card) =>
+    isCapture(card, player),
+  );
+  if (captures.length < captureTarget) return updated;
+  const cards = captures.slice(0, captureTarget);
+  return {
+    ...updated,
+    turn: { phase: 'finished', active: null },
+    result: { winner: player, cards },
+    history: [...updated.history, { type: 'capture-win', player, cards }],
+  };
+}
+
+function show(
+  state: GameState,
+  player: Player,
+  ids: readonly CardId[],
+): GameState {
+  const cards = state.zones[player].hand.filter((card) =>
+    ids.includes(card.id),
+  );
+  if (ids.length !== 5 || cards.length !== 5)
+    throw new RangeError('Choose five distinct cards from your hand');
+  const shown = { player, cards, hand: evaluateHand(cards) };
+  const beats =
+    !state.standing ||
+    compareShowdownHands(shown.hand, state.standing.hand) > 0;
+  const updated = {
+    ...state,
     history: [
       ...state.history,
       {
-        type: 'discard',
-        player: action.player,
-        cards: discarded,
-      } satisfies PublicEvent,
+        type: 'show',
+        shown,
+        takesLead: beats && state.standing !== null,
+      } as const,
     ],
   };
-  const completed = turnsTaken + 1;
-  return completed === state.config.discardTurns * 2
-    ? resolveShowdown(updated)
-    : {
-        ...updated,
-        turn: {
-          phase: 'discard',
-          active: opponent(action.player),
-          turnsTaken: completed,
-        },
-      };
+  if (!beats) return loseRound(updated, player, 'failed-challenge');
+  return {
+    ...updated,
+    standing: shown,
+    turn: { phase: 'challenge', active: opponent(player) },
+  };
 }
 
 export function applyAction(state: GameState, action: GameAction): GameState {
-  const turn = state.turn;
-  if (
-    turn.phase === 'finished' ||
-    action.type !== turn.phase ||
-    action.player !== turn.active
-  ) {
+  const { player, type } = action;
+  const expected = type === 'play' || type === 'fold' ? 'challenge' : type;
+  if (state.turn.phase !== expected || state.turn.active !== player)
     throw new RangeError('Action does not match the active turn');
-  }
-  if (action.type === 'discard' && turn.phase === 'discard') {
-    return applyDiscard(state, action, turn.turnsTaken);
-  }
-  if (action.type === 'discard') throw new RangeError('Invalid discard phase');
+  if (type === 'play')
+    return { ...state, turn: { phase: 'swap', active: player } };
+  if (type === 'fold') return loseRound(state, player, 'fold');
+  if (type === 'swap') return swap(state, player, action.cards);
+  if (type === 'show') return show(state, player, action.cards);
+  if (!('card' in action)) throw new RangeError('Invalid action');
+  if (type === 'trash' && action.card === null) return startRound(state);
 
-  const { player, type, card: id } = action;
-  const card = modificationCards(state, type, player).find(
-    (candidate) => candidate.id === id,
+  const card = eligibleCards(state, type, player).find(
+    (candidate) => candidate.id === action.card,
   );
-  if (id !== null && !card) throw new RangeError('Invalid deck modification');
-  const source = type === 'steal' ? opponent(player) : player;
-  const sourceZones = state.zones[source];
-  const zones = { ...state.zones };
-  if (card) {
-    zones[source] = {
-      ...sourceZones,
-      hand: sourceZones.hand.filter((candidate) => candidate.id !== id),
-      discard: sourceZones.discard.filter((candidate) => candidate.id !== id),
+  if (!card) throw new RangeError('Invalid deck modification');
+  const owner = type === 'steal' ? opponent(player) : player;
+  const source = state.zones[owner];
+  const zones = {
+    ...state.zones,
+    [owner]: {
+      ...source,
+      hand: source.hand.filter((item) => item.id !== card.id),
+      discard: source.discard.filter((item) => item.id !== card.id),
+    },
+  };
+  if (type === 'steal')
+    zones[player] = {
+      ...zones[player],
+      captured: [...zones[player].captured, card],
     };
-    if (type === 'steal') {
-      zones[player] = {
-        ...zones[player],
-        captured: [...zones[player].captured, card],
-      };
-    }
-  }
   const updated = {
     ...state,
     zones,
-    trash: type === 'trash' && card ? [...state.trash, card] : state.trash,
-    history: [
-      ...state.history,
-      { type, player, card: card ?? null } satisfies PublicEvent,
-    ],
+    trash: type === 'trash' ? [...state.trash, card] : state.trash,
+    history: [...state.history, { type, player, card }],
   };
   return type === 'steal'
-    ? nextModification(updated, 'trash', player)
+    ? resolvePenalty(
+        { ...updated, stealsRemaining: state.stealsRemaining - 1 },
+        player,
+      )
     : startRound(updated);
 }
 
 export function legalActions(state: GameState): GameAction[] {
   const { phase, active: player } = state.turn;
-  if (phase === 'finished') return [];
-  if (phase !== 'discard') {
-    return [
-      { type: phase, player, card: null },
-      ...modificationCards(state, phase, player).map((card) => ({
+  switch (phase) {
+    case 'finished':
+      return [];
+    case 'challenge':
+      return [
+        { type: 'play', player },
+        { type: 'fold', player },
+      ];
+    case 'steal':
+      return eligibleCards(state, phase, player).map((card) => ({
         type: phase,
         player,
         card: card.id,
-      })),
-    ];
+      }));
+    case 'trash':
+      return [
+        { type: phase, player, card: null },
+        ...eligibleCards(state, phase, player).map((card) => ({
+          type: phase,
+          player,
+          card: card.id,
+        })),
+      ];
+    case 'show':
+      return fiveCardHands(state.zones[player].hand).map((hand) => ({
+        type: phase,
+        player,
+        cards: hand.selectedIds,
+      }));
+    case 'swap': {
+      const { hand, draw } = state.zones[player];
+      return Array.from({ length: 2 ** hand.length }, (_, mask) =>
+        hand.filter((_, index) => mask & (1 << index)).map((card) => card.id),
+      )
+        .filter((cards) => cards.length <= draw.length)
+        .map((cards) => ({ type: phase, player, cards }));
+    }
   }
-  const zones = state.zones[player];
-  const limit = discardLimit(zones);
-  const actions: GameAction[] = [];
-  for (let mask = 0; mask < 2 ** zones.hand.length; mask++) {
-    const cards = zones.hand
-      .filter((_, index) => (mask & (1 << index)) !== 0)
-      .map((card) => card.id);
-    if (cards.length <= limit) actions.push({ type: 'discard', player, cards });
-  }
-  return actions;
 }
 
-/** Only public information and this player's current hand and legal actions. */
 export function getPlayerView(state: GameState, player: Player) {
-  const publicZones = (zones: PlayerZones) => ({
-    deckSize: deckSize(zones),
-    drawCount: zones.draw.length,
-    discard: zones.discard,
-    captured: zones.captured,
-  });
+  const publicZones = (owner: Player) => {
+    const zones = state.zones[owner];
+    const cards = owned(zones);
+    return {
+      deckSize: cards.length,
+      drawCount: zones.draw.length,
+      discard: zones.discard,
+      captures: cards.filter((card) => isCapture(card, owner)).length,
+    };
+  };
   return {
     player,
-    config: state.config,
     round: state.round,
     starter: state.starter,
     turn: state.turn,
-    scores: state.scores,
     hand: state.zones[player].hand,
-    players: {
-      nobles: publicZones(state.zones.nobles),
-      knaves: publicZones(state.zones.knaves),
-    },
     trash: state.trash,
-    showdown: state.showdown,
+    players: { nobles: publicZones('nobles'), knaves: publicZones('knaves') },
+    standing: state.standing,
+    roundEnd: state.roundEnd,
+    stealsRemaining: state.stealsRemaining,
     result: state.result,
     history: state.history,
     actions: state.turn.active === player ? legalActions(state) : [],
